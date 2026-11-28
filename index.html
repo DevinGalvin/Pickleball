@@ -230,6 +230,10 @@ header.top .date{white-space:nowrap}
 .seg button{flex:1;min-height:38px;border-radius:9px;font-weight:600;font-size:14px;color:var(--mute)}
 .segrow{display:flex;gap:8px}.segrow .seg{flex:1;min-width:0}.seg[hidden]{display:none}
 .seg button.on{background:var(--panel-2);color:var(--fg)}
+/* the highlight slides between options (segSync): same list, another view of it. Without JS the plain .on background above still works. */
+.seg{position:relative}
+.seg .thumb{position:absolute;top:4px;bottom:4px;left:0;border-radius:9px;background:var(--panel-2);pointer-events:none;transition:transform .28s cubic-bezier(.3,.8,.3,1),width .28s cubic-bezier(.3,.8,.3,1)}
+.seg.slid button{position:relative;z-index:1;transition:color .2s}.seg.slid button.on{background:none}
 
 /* player detail */
 .stats{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
@@ -259,6 +263,18 @@ header.top .date{white-space:nowrap}
 .swtrack{display:flex;width:100%;height:16px}.swl .swtrack{justify-content:flex-end}
 .swbar{display:block;height:100%}.swbar.neg{background:var(--bad);border-radius:8px 0 0 8px}.swbar.pos{background:var(--good);border-radius:0 8px 8px 0}
 .swaxis{width:2px;background:var(--line);flex:none}
+/* Records draw themselves in when History is opened (class .draw, set once per open in renderRecords): bars grow, dots and balls count in */
+#records.draw .track .fill,#records.draw .swbar,#records.draw .prbar{animation:growX .7s cubic-bezier(.2,.8,.2,1) .2s both;transform-origin:left}
+#records.draw .swbar.neg{transform-origin:right}
+#records.draw :is(.pips,.rings,.balls)>*{animation:pipIn .28s cubic-bezier(.3,1.5,.5,1) both}
+#records.draw :is(.pips,.rings,.balls)>:nth-child(1){animation-delay:0.235s}#records.draw :is(.pips,.rings,.balls)>:nth-child(2){animation-delay:0.270s}#records.draw :is(.pips,.rings,.balls)>:nth-child(3){animation-delay:0.305s}#records.draw :is(.pips,.rings,.balls)>:nth-child(4){animation-delay:0.340s}#records.draw :is(.pips,.rings,.balls)>:nth-child(5){animation-delay:0.375s}#records.draw :is(.pips,.rings,.balls)>:nth-child(6){animation-delay:0.410s}#records.draw :is(.pips,.rings,.balls)>:nth-child(7){animation-delay:0.445s}#records.draw :is(.pips,.rings,.balls)>:nth-child(8){animation-delay:0.480s}#records.draw :is(.pips,.rings,.balls)>:nth-child(9){animation-delay:0.515s}#records.draw :is(.pips,.rings,.balls)>:nth-child(10){animation-delay:0.550s}#records.draw :is(.pips,.rings,.balls)>:nth-child(11){animation-delay:0.585s}#records.draw :is(.pips,.rings,.balls)>:nth-child(12){animation-delay:0.620s}#records.draw :is(.pips,.rings,.balls)>:nth-child(13){animation-delay:0.655s}#records.draw :is(.pips,.rings,.balls)>:nth-child(14){animation-delay:0.690s}#records.draw :is(.pips,.rings,.balls)>:nth-child(15){animation-delay:0.725s}#records.draw :is(.pips,.rings,.balls)>:nth-child(16){animation-delay:0.760s}#records.draw :is(.pips,.rings,.balls)>:nth-child(17){animation-delay:0.795s}#records.draw :is(.pips,.rings,.balls)>:nth-child(18){animation-delay:0.830s}#records.draw :is(.pips,.rings,.balls)>:nth-child(19){animation-delay:0.865s}#records.draw :is(.pips,.rings,.balls)>:nth-child(20){animation-delay:0.900s}#records.draw :is(.pips,.rings,.balls)>:nth-child(21){animation-delay:0.935s}#records.draw :is(.pips,.rings,.balls)>:nth-child(22){animation-delay:0.970s}
+#records.draw>.ig,#records.draw>*>.ig{animation:viewIn .3s both}
+@keyframes growX{from{transform:scaleX(0)}}@keyframes pipIn{from{opacity:0;transform:scale(.2)}}
+/* the first-open recap reveals in order: your record, the +/- rolls up, then the tiles (openRecap) */
+#rsBody.reveal>*{animation:viewIn .4s cubic-bezier(.2,.8,.2,1) both}
+#rsBody.reveal>:nth-child(2){animation-delay:.95s}#rsBody.reveal>.duo{animation:none}#rsBody.reveal>.duo>*{animation:viewIn .4s cubic-bezier(.2,.8,.2,1) both}
+#rsBody.reveal>.duo>:nth-child(1){animation-delay:.95s}#rsBody.reveal>.duo>:nth-child(2){animation-delay:1.2s}
+#rsBody.reveal>:nth-child(3){animation-delay:1.5s}
 #records .igname,#records .igname.sm{font-family:var(--body);font-weight:600;font-size:20px;line-height:1.15;text-transform:none;letter-spacing:0}
 #records .igname .amp{color:var(--mute);font-weight:400}
 .swing .ignum{font-size:var(--t-title)}
@@ -462,6 +478,11 @@ nav.tabs button.on svg{transform:translateY(-2px) scale(1.08)}
 @keyframes logIn{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:none}}
 .trow{transition:transform .35s cubic-bezier(.2,.8,.2,1)}
 .trow.in{animation:viewIn .25s both;animation-delay:calc(var(--i,0)*35ms)}
+/* the rank-change moment (see rankDue): a slower slide, the arrow pops once the row lands, climbers get one lime ring */
+#standings.reveal .trow{transition-duration:.8s}
+#standings.reveal .trow .mv{animation:mvPop .45s cubic-bezier(.3,1.6,.5,1) .7s both}
+#standings.reveal .trow.up{position:relative;z-index:1;animation:chipLand .7s ease-out .75s}
+@keyframes mvPop{from{opacity:0;transform:scale(.3)}to{opacity:1;transform:none}}
 .scorebox.winner{animation:winPop .3s cubic-bezier(.34,1.56,.64,1)}
 @keyframes winPop{50%{transform:scale(1.04)}}
 /* a light sweeps the court when a new matchup is drawn, and the ball is served once (see ServeCue below) */
@@ -916,6 +937,7 @@ function show(tab, sub){
     'v-wrapped': tab==='history' && state.sub==='wrapped',
     'v-night':   tab==='history' && state.sub==='night'
   };
+  if(pages['v-history']&&document.getElementById('v-history').hidden) recFresh=true; // opening History draws the records in
   for(const id in pages) document.getElementById(id).hidden=!pages[id];
   $('#seasonBtn').hidden=!admin(); // season settings are organizer-only
   document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
@@ -925,10 +947,19 @@ function show(tab, sub){
   if(pages['v-standings']) renderStandings(); if(pages['v-player']) renderPlayer();
   if(pages['v-history']) renderHistory(); if(pages['v-night']) renderNight(); if(pages['v-wrapped']) renderWrapped(); if(pages['v-bracket']) renderPlayoffs();
   document.querySelector('main').scrollTop=0;
-  roleUI(); firstOpen(); recapCheck(); wrappedCheck();
+  segSyncAll(true); roleUI(); firstOpen(); recapCheck(); wrappedCheck();
   if(tab==='tonight') staleCheck();
 }
 document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>show(b.dataset.tab, null));
+// Segmented controls: one highlight per control that slides to the chosen option. It follows the .on class, so nothing else
+// has to know about it. A control that was hidden is placed without sliding the first time it shows.
+function segSync(seg,jump){ const on=seg.querySelector('button.on'); if(!on||!seg.offsetWidth) return; let th=seg.querySelector('.thumb');
+  if(!th){ th=document.createElement('span'); th.className='thumb'; th.setAttribute('aria-hidden','true'); seg.prepend(th); seg.classList.add('slid'); jump=true; }
+  if(jump||!th.dataset.at) th.style.transition='none'; th.style.width=on.offsetWidth+'px'; th.style.transform=`translateX(${on.offsetLeft}px)`; th.dataset.at='1';
+  if(th.style.transition){ th.getBoundingClientRect(); th.style.transition=''; } }
+function segSyncAll(jump){ document.querySelectorAll('.seg').forEach(g=>segSync(g,jump)); }
+if(window.MutationObserver) document.querySelectorAll('.seg').forEach(g=>new MutationObserver(m=>segSync(g,m.some(x=>x.target===g))).observe(g,{attributes:true,attributeFilter:['class','hidden'],subtree:true}));
+addEventListener('resize',()=>segSyncAll(true));
 // back in the app after a while counts as opening the screen again
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&!$('#v-checkin').hidden) renderCheckin(); });
 
@@ -1138,6 +1169,7 @@ class ServeCue{
     this.raf=requestAnimationFrame(t=>this.tick(t));
   }
 }
+let courtKey=null, courtN=0; // the matchup on court and the games logged when it was last drawn (see the handoff in renderCourt)
 function renderCourt(){
   renderScorer();
   if(state.tonight.po){ renderCourtPO(); return; }
@@ -1147,6 +1179,10 @@ function renderCourt(){
   const cur=T.current; if(!cur){ T.started=false; show('tonight'); return; }
   if(fresh) persist();
   const multi=cur.length>1;
+  // the handoff: when a game has just gone into the log and a new matchup is on court, the pairs rise out of "Up next" into the
+  // matchup bar, so it reads as "these four are up" on every phone, not as a screen that blinked. One court only.
+  const ck=JSON.stringify(cur.map(g=>[g.a,g.b])); const hand=!multi&&!calm()&&courtKey&&ck!==courtKey&&T.games.length>courtN&&!$('#v-court').hidden&&!$('#nextPanel').hidden&&Element.prototype.animate?$('#nextPanel').getBoundingClientRect():null;
+  courtKey=ck; courtN=T.games.length;
   const gl=multi?`Round ${nextR(T.games)}`:`Game ${T.games.length+1}`; const gn=$('#gameNum'); if(gn.textContent!==gl){ gn.textContent=gl; gn.classList.remove('flip'); void gn.offsetWidth; gn.classList.add('flip'); }
   stopSims(); $('#courts').classList.toggle('serve',fresh); $('#courts').classList.toggle('multi',multi); $('#courts').innerHTML=cur.map((g,i)=>boardHtml(g,i,multi)).join('');
   document.querySelectorAll('#courts .board').forEach((b,i)=>{ const g=cur[i]; sims[i]=scored(g)?null:new ServeCue(b.querySelector('svg.sim'),g,fresh); });
@@ -1159,6 +1195,11 @@ function renderCourt(){
   $('#log').innerHTML = logHtml(T.games,true) || '<p class="hint">No games yet. Play, then enter the final score.</p>';
   if(T.games.length>logCount){ const f=$('#log .item'); if(f) f.classList.add('new'); } logCount=T.games.length;
   $('#undoBtn').disabled=T.games.length===0&&!cur.some(scored); $('#endNight').textContent=T.games.length||cur.some(scored)?'End night':'Cancel night';
+  if(hand&&hand.width){ document.querySelectorAll('#courts .matchup .tm').forEach((el,i)=>{ const r=el.getBoundingClientRect();
+      el.style.position='relative'; el.style.zIndex=5; // over the court while it travels
+      const an=el.animate([{transform:`translate(${hand.left+hand.width*(i?.7:.3)-(r.left+r.width/2)}px,${hand.top-r.top}px) scale(.82)`,opacity:.2},{opacity:1,offset:.45},{transform:'none',opacity:1}],{duration:560,delay:i*70,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'});
+      an.onfinish=an.oncancel=()=>{ el.style.position=''; el.style.zIndex=''; }; });
+    ['#nextNames','#sitting'].forEach(q=>$(q).animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:320,delay:330,easing:'ease-out',fill:'backwards'})); }
 }
 $('#courts').addEventListener('click',e=>{ if(e.target.closest('#poSave')){ haptic(15); saveNight(); return; } const b=e.target.closest('.scorebtn'); if(b) asScorer(()=>openSheet(+b.dataset.i)); });
 // a late player arrives: into the next draw, the game in progress is left alone
@@ -1274,23 +1315,36 @@ function playResult(i,sa,sb){
 const SHRINK=5;
 const SPARK_GAMES=20; // games in the standings sparkline
 const GAME_TO=11; // games are to 11, win by 2
-function ranking(tonight){
-  const games=tonight?state.tonight.games:allGames(); const t=tally(games);
+function ranking(tonight,asOf){
+  const games=tonight?state.tonight.games:asOf||allGames(); const t=tally(games);
   return PLAYERS.map(p=>({p,s:t[p],avg:t[p]?t[p].pm/t[p].gp:null,rating:t[p]?(tonight?t[p].pm/t[p].gp:t[p].pm/(t[p].gp+SHRINK)):null,np:nightsPlayed(p)}))
     .sort((x,y)=>(y.s?1:0)-(x.s?1:0)||(y.rating-x.rating)||((y.s?y.s.w/y.s.gp:0)-(x.s?x.s.w/x.s.gp:0)));
 }
+// The rank-change moment: the first time a phone opens Standings after a night, the table is drawn as it stood before that
+// night, then moves to where it stands now: rows slide, numbers roll, arrows pop. Once per night per phone, Rating view only.
+let rankSeen=null; try{ rankSeen=localStorage.getItem('pickle-rank-seen'); }catch(e){}
+let stAsOf=null, stReveal=false; const stShown={}; // stShown: the number each player last showed in each view, so a changed one rolls
+const calm=()=>!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+function rankDue(){ if(calm()||state.scope!=='season'||(state.sort&&state.sort!=='rating')||state.tonight.games.length) return null;
+  const N=allNights(); if(N.length<2) return null; const d=N[N.length-1].date; return d&&(!rankSeen||d>rankSeen)?N:null; }
+// roll a number from what it showed to what it is now
+function rollNum(el,from,to,show,ms=700){ if(calm()||from===to||!isFinite(from)||!isFinite(to)){ return; } const t0=performance.now(); el.textContent=show(from);
+  const step=t=>{ if(!el.isConnected) return; const k=Math.min(1,(t-t0)/ms), e=1-Math.pow(1-k,3); el.textContent=show(from+(to-from)*e); if(k<1) requestAnimationFrame(step); else el.textContent=show(to); };
+  requestAnimationFrame(step); }
 function renderStandings(){
+  if(!stAsOf&&!stReveal){ const N=rankDue(); if(N){ stAsOf=N.slice(0,-1).flatMap(n=>n.games); rankSeen=N[N.length-1].date; try{ localStorage.setItem('pickle-rank-seen',rankSeen); }catch(e){}
+    setTimeout(()=>{ stAsOf=null; if($('#v-standings').hidden||state.scope!=='season') return; stReveal=true; renderStandings(); stReveal=false; },750); } }
   // no Tonight scope to offer until something has been played tonight
   const hasTonight=state.tonight.games.length>0; $('#scopeSeg').hidden=!hasTonight; if(!hasTonight) state.scope='season';
   document.querySelectorAll('#scopeSeg button').forEach(x=>x.classList.toggle('on',x.dataset.scope===state.scope));
-  const tonight=state.scope==='tonight'; const games=tonight?state.tonight.games:allGames();
+  const tonight=state.scope==='tonight'; if(tonight||state.sort&&state.sort!=='rating') stAsOf=null; const games=tonight?state.tonight.games:stAsOf||allGames();
   // Sort: Rating is the standings (it seeds the playoffs) and what the page opens on. Win % is another way to look at the same
   // table; the number on the left stays the rating rank in both, so nobody reads a playoff seed off the Win % view.
   const byWin=state.sort==='win', byPm=state.sort==='pm'; document.querySelectorAll('#sortSeg button').forEach(x=>x.classList.toggle('on',x.dataset.sort===(byWin?'win':byPm?'pm':'rating')));
-  const rated=ranking(tonight); const rk={}; let rn=0; rated.forEach(r=>{ if(r.s) rk[r.p]=++rn; });
+  const rated=ranking(tonight,stAsOf); const rk={}; let rn=0; rated.forEach(r=>{ if(r.s) rk[r.p]=++rn; });
   const wp=r=>r.s.w/r.s.gp; const rows=byWin?rated.filter(r=>r.s).sort((x,y)=>wp(y)-wp(x)||y.s.w-x.s.w||rk[x.p]-rk[y.p]).concat(rated.filter(r=>!r.s)):byPm?rated.filter(r=>r.s).sort((x,y)=>y.s.pm-x.s.pm||rk[x.p]-rk[y.p]).concat(rated.filter(r=>!r.s)):rated;
   // movement since the last night: where each player stood in the season before it. Needs a night to compare against.
-  const was={}; if(!tonight){ const N=allNights(); if(N.length>1) rankFrom(N.slice(0,-1).flatMap(n=>n.games)).forEach((p,i)=>was[p]=i+1); }
+  const was={}; if(!tonight&&!stAsOf){ const N=allNights(); if(N.length>1) rankFrom(N.slice(0,-1).flatMap(n=>n.games)).forEach((p,i)=>was[p]=i+1); }
   const mv=(p,now)=>{ const d=was[p]?was[p]-now:0; return d?`<span class="mv num ${d>0?'pos':'neg'}" aria-label="${d>0?'Up':'Down'} ${Math.abs(d)}">${d>0?'▲':'▼'}${Math.abs(d)}</span>`:''; };
   // sparkline: recent form. His running +/- over his last SPARK_GAMES games; gray line, the end dot is green or red for the net over that stretch.
   const spark=p=>{ if(tonight) return '<span></span>'; let run=0; const v=[0].concat(games.filter(g=>inGame(g,p)).slice(-SPARK_GAMES).map(g=>run+=diffs(g)[p])); if(v.length<4) return '<span></span>';
@@ -1304,12 +1358,17 @@ function renderStandings(){
     rank=rk[r.p]; const cls=r.avg>0?'pos':r.avg<0?'neg':'';
     return `<button class="trow ${rank===1?'q1':''}" data-p="${r.p}"><div class="rk num">${rank}${mv(r.p,rank)}</div>
       <div class="nm">${r.p}<div class="meta num">${byPm?r.s.gp+' game'+(r.s.gp===1?'':'s')+' · '+r.s.w+'–'+r.s.l:r.s.w+'–'+r.s.l+(tonight?'':' · '+r.np+' night'+(r.np===1?'':'s'))}</div></div>${spark(r.p)}
-      ${byWin?`<div class="pm num">${Math.round(wp(r)*100)}%</div>`:byPm?`<div class="pm num ${r.s.pm>0?'pos':r.s.pm<0?'neg':''}">${fmt(r.s.pm)}</div>`:`<div class="pm num ${cls}">${fmt(r1(r.rating))}</div>`}<span class="chev">›</span></button>`; }).join('');
+      ${byWin?`<div class="pm num" data-v="${Math.round(wp(r)*100)}">${Math.round(wp(r)*100)}%</div>`:byPm?`<div class="pm num ${r.s.pm>0?'pos':r.s.pm<0?'neg':''}" data-v="${r.s.pm}">${fmt(r.s.pm)}</div>`:`<div class="pm num ${cls}" data-v="${r1(r.rating)}">${fmt(r1(r.rating))}</div>`}<span class="chev">›</span></button>`; }).join('');
   const had=Object.keys(before).length;
+  const st=$('#standings'); st.classList.toggle('reveal',stReveal); if(stReveal){ clearTimeout(st._rv); st._rv=setTimeout(()=>st.classList.remove('reveal'),1800); }
+  // a number that changed since this view last showed it rolls to its new value (after a night, or after a game on Tonight)
+  const vk=(tonight?'t':'s')+(byWin?'w':byPm?'p':'r'), seen=stShown[vk]||{}, nowv={}; const showV=byWin?n=>Math.round(n)+'%':byPm?n=>fmt(Math.round(n)):n=>fmt(r1(n));
   document.querySelectorAll('#standings .trow').forEach((el,i)=>{
+    const pm=el.querySelector('.pm[data-v]'); if(pm){ const v=+pm.dataset.v; nowv[el.dataset.p]=v; if(had&&seen[el.dataset.p]!=null&&seen[el.dataset.p]!==v) rollNum(pm,seen[el.dataset.p],v,showV,stReveal?900:600); }
     if(!had){ el.style.setProperty('--i',i); el.classList.add('in'); return; }
-    const dy=(before[el.dataset.p]??el.getBoundingClientRect().top)-el.getBoundingClientRect().top; if(!dy) return;
+    const dy=(before[el.dataset.p]??el.getBoundingClientRect().top)-el.getBoundingClientRect().top; if(stReveal&&dy>0) el.classList.add('up'); if(!dy) return;
     el.style.transition='none'; el.style.transform=`translateY(${dy}px)`; el.getBoundingClientRect(); el.style.transition=''; el.style.transform=''; });
+  stShown[vk]=nowv;
   if(byPm){ $('#qualHint').textContent=`Points ${tonight?'tonight':'this season'}: every point won minus every point lost, across all his games. The number on the left is still the ${tonight?"night's":'rating'} rank${tonight?'':', which is what seeds the playoffs'}.`; return; }
   if(byWin){ $('#qualHint').textContent=`Sorted by win %. The number on the left is still the ${tonight?"night's":'rating'} rank${tonight?'':', which is what seeds the playoffs'}.`; return; }
   const ex=rated.find(r=>r.s); $('#qualHint').textContent=tonight?'Average +/− per game tonight.':`Rating = total +/− ÷ (games + ${SHRINK}).${ex?` ${ex.p}: ${fmt(ex.s.pm)} ÷ (${ex.s.gp} + ${SHRINK}) = ${fmt(r1(ex.rating))}.`:''} The +${SHRINK} keeps a hot first few games from jumping someone to the top.${Object.keys(was).length?' ▲▼ is the move since the last night. The line is your last '+SPARK_GAMES+' games.':''} Tap a name for details.`;
@@ -1684,7 +1743,8 @@ function records(){
   R.day=day; R.nights=nights.length; R.games=games.length; return R; }
 // Records as an infographic: each kind of record gets the picture that suits it (pips for a streak, bars for a race, a scoreboard
 // for a game), and each record sits next to its opposite, so there is no separate wall of tiles. Shapes and type only: no player faces.
-function renderRecords(){ const R=records(); const el=$('#records');
+let recFresh=false; // set when History is opened, so Records draw in once per open and not on every sync
+function renderRecords(){ const R=records(); const el=$('#records'); el.classList.remove('draw'); if(recFresh&&!calm()){ void el.offsetWidth; el.classList.add('draw'); } recFresh=false;
   if(!R){ el.innerHTML='<div class="stats"><div class="stat big"><div class="d">Records start after the first night is saved.</div></div></div>'; return; }
   const pl=p=>`data-player="${encodeURIComponent(p)}"`, ni=i=>`data-night="${i}"`, span=(a,b)=>a===b?R.day(a):`${R.day(a)} to ${R.day(b)}`;
   const pips=(n,c)=>`<span class="pips ${c}">${'<i></i>'.repeat(Math.min(n,12))}${n>12?`<b>+${n-12}</b>`:''}</span>`;
@@ -1895,7 +1955,10 @@ function openRecap(i){ const F=nightFacts(i); if(!F) return; const {N,t,ps,mvp}=
   } else {
     $('#rsBody').innerHTML=heroHtml('Night MVP',escH(mvp),`Won ${t[mvp].w} of ${t[mvp].gp} games`,t[mvp].pm,`${N.games.length} games · ${ps.length} players`)+gameTile(F.blow===F.close?'Game of the night':'Closest game',F,F.close,true);
   }
-  $('#rsHint').textContent=`Shown once. It stays in History under ${dateShort(N.date)}.`; showSheet('#recapSheet'); }
+  $('#rsHint').textContent=`Shown once. It stays in History under ${dateShort(N.date)}.`;
+  const body=$('#rsBody'); body.classList.remove('reveal'); if(!calm()){ void body.offsetWidth; body.classList.add('reveal');
+    const num=body.querySelector('.hero .ignum'), to=mine?t[mine].pm:t[mvp].pm; if(num&&to){ num.textContent=fmt(0); setTimeout(()=>rollNum(num,0,to,n=>fmt(Math.round(n)),650),450); } }
+  showSheet('#recapSheet'); }
 $('#rsClose').onclick=()=>hideSheet('#recapSheet');
 $('#rsGo').onclick=()=>{ hideSheet('#recapSheet'); if(recapIdx==null||!state.nights[recapIdx]) return; haptic(); state.night=recapIdx; nightFor=null; nightWant='me'; show('history','night'); };
 
@@ -2285,7 +2348,7 @@ let toastT; function toast(m,ms){ const t=$('#toast'); t.textContent=m; t.hidden
 // startup happens once the league loads (see live sync above)
 window.addEventListener('hashchange',()=>{ const h=location.hash.slice(1); if(['tonight','season','bracket','history'].includes(h)&&h!==state.tab) show(h,null); });
 
-const BUILD='b75935fe';
+const BUILD='d5add9b6';
 let dismissedBuild=null;
 function showUpdate(on){ $('#updateBar').hidden=!on; $('#updateScrim').hidden=!on; }
 async function checkBuild(){ try{ const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'}); const j=await r.json(); if(j.build&&j.build!==BUILD&&j.build!==dismissedBuild){ latestBuild=j.build; showUpdate(true); } }catch(_){} }

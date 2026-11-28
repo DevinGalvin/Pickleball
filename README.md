@@ -31,6 +31,17 @@ The heavy display face (Barlow Condensed 800) comes in four sizes, set as variab
 
 The roster shows "In" on top and "Not yet" below, each alphabetical. Tapping a name moves it to its group right away: the tile lifts and flies to its spot, the others slide to make room, and it lands with a lime ring (no animation with Reduce Motion on). Changes from another phone animate the same way. Two people tapping at the same moment is rare enough that instant feedback wins over keeping tiles still.
 
+## Motion
+
+Motion in the app shows what changed; none of it is decoration, and all of it is off with Reduce Motion.
+
+- Rank-change moment: the first time a phone opens Standings after a night (Rating view), the table is drawn as it stood before that night, then moves to where it stands now. Rows slide, numbers roll, the ▲▼ arrows pop, climbers get one lime ring. Once per night per phone.
+- Rolling numbers: a Standings number that changed since that view last showed it rolls to the new value (after a night, or on Tonight after a game).
+- Next game handoff: when a score is saved on a one-court night, the next pairs rise out of "Up next" into the matchup bar. Every phone sees it, not only the scorer's.
+- Toggles: the highlight slides between options.
+- Night recap sheet: your record first, the +/− rolls up, then the tiles, then the MVP line. About a second and a half.
+- Records: bars grow and dots and balls count in each time History is opened.
+
 ## Partner history
 
 Before each game, under each pair's names on the matchup bar: their record together this season, tonight included ("3–0 together"), or "First game together". Gray on purpose, never green or red, so nobody is labeled the losing pair before the game. It goes away once the score is saved.
