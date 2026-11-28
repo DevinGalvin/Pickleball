@@ -89,6 +89,15 @@ h2{font-family:var(--display);font-weight:800;font-size:var(--t-title);margin:0;
 .chip.late{border-color:#f5b942;border-style:dashed;background:var(--panel-2)}
 .chip.late .dot{background:none;border-color:#f5b942;transform:none}
 .chip.late .sub{color:#f5b942}
+/* a tapped name flies between "Not yet" and "In" (FLIP in renderCheckin); it rides above the others and lands with a lime ring */
+.chip.flying{position:relative;z-index:2;box-shadow:0 12px 28px rgba(0,0,0,.5)}
+.chip.landed{animation:chipLand .6s ease-out}
+.chip.landed .dot{animation:dotPop .45s cubic-bezier(.3,1.6,.5,1)}
+@keyframes chipLand{0%{box-shadow:0 0 0 0 rgba(214,242,58,.55)}100%{box-shadow:0 0 0 10px rgba(214,242,58,0)}}
+@keyframes dotPop{0%{transform:scale(.4)}100%{transform:scale(1)}}
+.roster .rsec.in .cnt{display:inline-block}
+.roster .rsec.in .cnt.bump{animation:cntBump .4s cubic-bezier(.3,1.6,.5,1)}
+@keyframes cntBump{40%{transform:scale(1.35)}100%{transform:none}}
 .sitnm{font:inherit;color:inherit;padding:6px 0;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px}
 .mechip{display:flex;align-items:center;gap:6px;min-height:36px;padding:0 12px 0 8px;border-radius:999px;background:var(--panel-2);border:1.5px solid var(--line);font-weight:600;font-size:14px;color:var(--fg);white-space:nowrap}
 .mechip svg{width:18px;height:18px;flex:none}
@@ -906,7 +915,6 @@ function show(tab, sub){
     'v-wrapped': tab==='history' && state.sub==='wrapped',
     'v-night':   tab==='history' && state.sub==='night'
   };
-  if(pages['v-checkin'] && document.getElementById('v-checkin').hidden) ciOrder=null; // opening check-in re-sorts it
   for(const id in pages) document.getElementById(id).hidden=!pages[id];
   $('#seasonBtn').hidden=!admin(); // season settings are organizer-only
   document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
@@ -921,25 +929,25 @@ function show(tab, sub){
 }
 document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>show(b.dataset.tab, null));
 // back in the app after a while counts as opening the screen again
-document.addEventListener('visibilitychange',()=>{ if(document.hidden){ ciOrder=null; return; } if(!$('#v-checkin').hidden) renderCheckin(); });
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&!$('#v-checkin').hidden) renderCheckin(); });
 
 // ---------- check-in ----------
-let ciOrder=null; // check-in order, frozen while the screen is open (see renderCheckin)
+let ciLastIn=null; // last "In" count drawn, so the number bumps when it changes
 function renderCheckin(){
   const t=tally(state.nights.flatMap(n=>n.games)); const tn=tally(state.tonight.games,true);
   // Who's in sits on top, alphabetical within each group; no ratings here (check-in is a headcount).
-  // The order is set when the screen opens and then frozen, so a tile never moves under a finger (yours or another phone's).
-  // A name tapped in or out keeps its spot until the next time the screen opens; a brand-new name goes at the end.
+  // A tapped name moves to its group right away, animated (flipRoster), so nobody has to leave the screen to see himself "In".
+  // Two phones tapping at the same moment is rare enough that the instant feedback wins over keeping tiles still.
   const isG=new Set(guests()), all=[...PLAYERS,...guests()];
-  if(!ciOrder){ const az=all.slice().sort((x,y)=>x.localeCompare(y)); ciOrder={inn:az.filter(p=>state.tonight.present.has(p)), out:az.filter(p=>!state.tonight.present.has(p))}; }
-  const known=new Set([...ciOrder.inn,...ciOrder.out]); all.forEach(p=>{ if(!known.has(p)) ciOrder.out.push(p); });
-  const live=new Set(all), inn=ciOrder.inn.filter(p=>live.has(p)), out=ciOrder.out.filter(p=>live.has(p));
+  const az=all.slice().sort((x,y)=>x.localeCompare(y)), inn=az.filter(p=>state.tonight.present.has(p)), out=az.filter(p=>!state.tonight.present.has(p));
+  const before=rosterRects();
   const chip=p=>{ const on=state.tonight.present.has(p); const late=on&&lateSet().has(p); const tg=tn[p]?tn[p].gp:0;
     if(isG.has(p)) return `<button class="chip guest pressable ${on?'on':''} ${late?'late':''}" data-p="${escH(p)}" aria-pressed="${on}"><span class="dot"></span><span><span class="nm">${escH(p)}</span><br><span class="sub num">${late?'Guest · running late':!on&&tg?`Guest · ${tg} game${tg===1?'':'s'} kept`:'Guest tonight'}</span></span></button>`;
     const s=t[p]; return `<button class="chip pressable ${on?'on':''} ${late?'late':''}" data-p="${p}" aria-pressed="${on}"><span class="dot"></span><span><span class="nm">${p}</span><br><span class="sub num">${late?'Running late':!on&&tg?`Done · ${tg} game${tg===1?'':'s'} kept`:s?s.gp+' game'+(s.gp===1?'':'s')+' this season':'New this season'}</span></span></button>`; };
   const nIn=all.filter(p=>state.tonight.present.has(p)).length, sec=(c,l)=>`<p class="eyebrow rsec ${c}">${l}</p>`;
-  $('#roster').innerHTML = (inn.length&&out.length ? `<p class="eyebrow rsec in" id="rsecIn"><span>In · ${nIn}</span><span class="rsit" id="rsit"></span></p>`+inn.map(chip).join('')+sec('',`Not yet · ${all.length-nIn}`)+out.map(chip).join('') : [...inn,...out].map(chip).join(''))
+  $('#roster').innerHTML = (inn.length&&out.length ? `<p class="eyebrow rsec in" id="rsecIn"><span>In · <span class="cnt">${nIn}</span></span><span class="rsit" id="rsit"></span></p>`+inn.map(chip).join('')+`<p class="eyebrow rsec" id="rsecOut">Not yet · ${all.length-nIn}</p>`+out.map(chip).join('') : [...inn,...out].map(chip).join(''))
     + (adding?'':`<button class="chip add" id="addBtn">+ Add a player or guest</button>`);
+  flipRoster(before); const cnt=$('#rsecIn .cnt'); if(cnt&&ciLastIn!==null&&nIn!==ciLastIn){ cnt.classList.remove('bump'); void cnt.offsetWidth; cnt.classList.add('bump'); } ciLastIn=nIn;
   const GH=guests().filter(p=>state.tonight.present.has(p)); $('#guestHint').hidden=!GH.length;
   if(GH.length) $('#guestHint').textContent=`${GH.join(' and ')} ${GH.length>1?'are guests':'is a guest'}: in the rotation tonight, not in the standings. Everyone else's games with ${GH.length>1?'them':'him'} still count.`;
   $('#addGuest').hidden=poSetup||!!state.tonight.po;
@@ -970,6 +978,20 @@ function renderCheckin(){
   $('#shareBtn').hidden=!locked||poSetup;
   const sh=$('#startHint'); sh.hidden=!locked; sh.textContent=`Game time ${dateLong(nightDate()).replace(/,.*$/,'')} ${gameTimeText()}. Playing another day? Hold to start.`;
 }
+// FLIP: note where every tile and header sits, redraw, then slide each one from its old spot to its new one.
+// The tile that changed group (tapped in or out) lifts and flies; the rest make room. Reduced motion: no animation.
+const rosterKey=el=>el.dataset.p!=null?'p:'+el.dataset.p:el.id;
+function rosterRects(){ const m=new Map(); if($('#v-checkin').hidden) return m;
+  $('#roster').querySelectorAll('.chip[data-p],#rsecIn,#rsecOut,#addBtn').forEach(el=>m.set(rosterKey(el),{r:el.getBoundingClientRect(),on:el.classList.contains('on')})); return m; }
+function flipRoster(before){
+  if(!before.size||!Element.prototype.animate||(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+  $('#roster').querySelectorAll('.chip[data-p],#rsecIn,#rsecOut,#addBtn').forEach(el=>{ const b=before.get(rosterKey(el));
+    if(!b){ el.animate([{opacity:0,transform:'translateY(-6px)'},{opacity:1,transform:'none'}],{duration:320,delay:160,easing:'ease-out',fill:'backwards'}); return; }
+    const r=el.getBoundingClientRect(), dx=b.r.left-r.left, dy=b.r.top-r.top; const moved=el.dataset.p!=null&&b.on!==el.classList.contains('on');
+    if(moved){ el.classList.add('flying');
+      const a=el.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:`translate(${dx*.55}px,${dy*.55}px) scale(1.07)`,offset:.4},{transform:'none'}],{duration:dx||dy?580:280,easing:'cubic-bezier(.3,.7,.2,1)'});
+      a.onfinish=a.oncancel=()=>{ el.classList.remove('flying'); if(el.classList.contains('on')&&!el.classList.contains('late')){ el.classList.add('landed'); setTimeout(()=>el.classList.remove('landed'),650); } }; }
+    else if(dx||dy) el.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],{duration:460,easing:'cubic-bezier(.25,.8,.25,1)'}); }); }
 // Game time is 7:00pm on league night; the countdown runs to it. The court unlocks UNLOCK_MIN before, since some nights start at 6:50.
 const GAME_H=19, GAME_M=0, UNLOCK_MIN=30;
 const gameTime=()=>new Date(nightDate()+'T'+String(GAME_H).padStart(2,'0')+':'+String(GAME_M).padStart(2,'0')+':00');
@@ -2256,7 +2278,7 @@ let toastT; function toast(m,ms){ const t=$('#toast'); t.textContent=m; t.hidden
 // startup happens once the league loads (see live sync above)
 window.addEventListener('hashchange',()=>{ const h=location.hash.slice(1); if(['tonight','season','bracket','history'].includes(h)&&h!==state.tab) show(h,null); });
 
-const BUILD='6d36d163';
+const BUILD='446065c9';
 let dismissedBuild=null;
 function showUpdate(on){ $('#updateBar').hidden=!on; $('#updateScrim').hidden=!on; }
 async function checkBuild(){ try{ const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'}); const j=await r.json(); if(j.build&&j.build!==BUILD&&j.build!==dismissedBuild){ latestBuild=j.build; showUpdate(true); } }catch(_){} }

@@ -29,7 +29,7 @@ The heavy display face (Barlow Condensed 800) comes in four sizes, set as variab
 
 ## Check-in order
 
-The roster shows "In" on top and "Not yet" below, each alphabetical. The order is set when the screen opens and stays put while it's open, so a tile never moves under someone's finger, even when another phone checks people in. A name tapped in or out keeps its spot until the screen is opened again (switching tabs or coming back to the app). A brand-new name goes at the end.
+The roster shows "In" on top and "Not yet" below, each alphabetical. Tapping a name moves it to its group right away: the tile lifts and flies to its spot, the others slide to make room, and it lands with a lime ring (no animation with Reduce Motion on). Changes from another phone animate the same way. Two people tapping at the same moment is rare enough that instant feedback wins over keeping tiles still.
 
 ## Up next
 
