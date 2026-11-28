@@ -31,6 +31,10 @@ The heavy display face (Barlow Condensed 800) comes in four sizes, set as variab
 
 The roster shows "In" on top and "Not yet" below, each alphabetical. Tapping a name moves it to its group right away: the tile lifts and flies to its spot, the others slide to make room, and it lands with a lime ring (no animation with Reduce Motion on). Changes from another phone animate the same way. Two people tapping at the same moment is rare enough that instant feedback wins over keeping tiles still.
 
+## Partner history
+
+Before each game, under each pair's names on the matchup bar: their record together this season, tonight included ("3–0 together"), or "First game together". Gray on purpose, never green or red, so nobody is labeled the losing pair before the game. It goes away once the score is saved.
+
 ## Up next
 
 "Up next" is drawn once and saved, so every phone shows the same matchups and the next game starts with exactly those. It's redrawn only when what it came from changes: someone leaves or arrives, the court count changes, or the game on court is swapped or redrawn.
