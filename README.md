@@ -31,6 +31,14 @@ The heavy display face (Barlow Condensed 800) comes in four sizes, set as variab
 
 The roster shows "In" on top and "Not yet" below, each alphabetical. Tapping a name moves it to its group right away: the tile lifts and flies to its spot, the others slide to make room, and it lands with a lime ring (no animation with Reduce Motion on). Changes from another phone animate the same way. Two people tapping at the same moment is rare enough that instant feedback wins over keeping tiles still.
 
+## Live everywhere
+
+Every score reaches every phone as it is saved, and whatever screen a phone is on redraws with it: Standings (all three views), the player page, the Playoffs preview, History, the night page.
+
+- Records count tonight's games as they are scored. The one exception is the Night MVP race: an MVP is awarded when the night is ended, not before. The player page's MVP count follows the same rule.
+- A live update never moves the page. Only going somewhere (another tab, a drill-in, tapping the tab you are on) scrolls to the top.
+- Coming back to the app after more than a few seconds away drops the connection and dials again (build-live.py), because iOS can leave a home-screen app on a dead socket showing old scores.
+
 ## Motion
 
 Motion in the app shows what changed; none of it is decoration, and all of it is off with Reduce Motion.

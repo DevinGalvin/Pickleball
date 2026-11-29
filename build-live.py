@@ -137,7 +137,7 @@ dataRef.on('value', snap=>{
   const d=snap.val();
   if(!loaded){
     loaded=true; $('#connecting').hidden=true;
-    if(d){ ciOrder=null; applyRemote(d); ciOrder=null; startView(); claimOrg(); return; } // sort check-in on the real league, not the placeholder
+    if(d){ applyRemote(d); startView(); claimOrg(); return; }
     // nothing at /league/data: don't guess, and never write demo data over a league we couldn't read
     blocked=true; startView(); toast('No league data found. Nothing will be saved.');
     return;
@@ -149,6 +149,13 @@ dataRef.on('value', snap=>{
   if(sheetOpen && (!pg || scored(pg))){ hideSheet('#sheet'); state.pending=null; toast('Someone else just scored that game'); }
 }, err=>{ $('#connHint').textContent='Could not reach the league database. Check your connection and reload.'; $('#sync').className='sync off'; });
 fdb.ref('.info/connected').on('value', s=>{ $('#sync').className='sync '+(s.val()?'on':'off'); });
+// Coming back to the app: iOS can leave a home-screen app holding a dead connection, and the screen then shows old scores until
+// the socket times out. After more than a few seconds away, drop the connection and dial again; the listener above brings the
+// league up to date the moment it reconnects, and anything this phone had queued is sent.
+let awayAt=0;
+document.addEventListener('visibilitychange',()=>{ if(document.hidden){ awayAt=Date.now(); return; }
+  if(LIVE&&loaded&&awayAt&&Date.now()-awayAt>5000){ try{ fdb.goOffline(); fdb.goOnline(); }catch(e){} } awayAt=0; });
+addEventListener('online',()=>{ if(LIVE&&loaded){ try{ fdb.goOffline(); fdb.goOnline(); }catch(e){} } });
 $('#sync').onclick=()=>{ const c=$('#sync').className; toast(c.includes('on')?'Live. Everyone sees the same thing.':c.includes('off')?'Offline. Changes save here and sync when you reconnect.':'Connecting…'); };
 $('#sync').style.cssText+='width:14px;height:14px;margin:-3px;cursor:pointer;background-clip:content-box;padding:3px;';
 setTimeout(()=>{ if(!loaded) $('#connHint').textContent='Still connecting. If this hangs, the database may not be set up yet.'; }, 8000);

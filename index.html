@@ -946,11 +946,11 @@ function show(tab, sub){
   if(pages['v-checkin']) renderCheckin(); if(pages['v-court']) renderCourt();
   if(pages['v-standings']) renderStandings(); if(pages['v-player']) renderPlayer();
   if(pages['v-history']) renderHistory(); if(pages['v-night']) renderNight(); if(pages['v-wrapped']) renderWrapped(); if(pages['v-bracket']) renderPlayoffs();
-  document.querySelector('main').scrollTop=0;
+  if(tab!==prevTab||state.sub!==prevSub) document.querySelector('main').scrollTop=0; // going somewhere starts at the top; a live update (same screen redrawn) leaves you where you were reading
   segSyncAll(true); roleUI(); firstOpen(); recapCheck(); wrappedCheck();
   if(tab==='tonight') staleCheck();
 }
-document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>show(b.dataset.tab, null));
+document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>{ show(b.dataset.tab, null); document.querySelector('main').scrollTop=0; }); // tapping the tab you are on still jumps to the top
 // Segmented controls: one highlight per control that slides to the chosen option. It follows the .on class, so nothing else
 // has to know about it. A control that was hidden is placed without sliding the first time it shows.
 function segSync(seg,jump){ const on=seg.querySelector('button.on'); if(!on||!seg.offsetWidth) return; let th=seg.querySelector('.thumb');
@@ -1711,7 +1711,9 @@ $('#histSeg').addEventListener('click',e=>{ const b=e.target.closest('button'); 
 $('#records').addEventListener('click',e=>{ const b=e.target.closest('.rec'); if(!b) return; haptic();
   if(b.dataset.night){ state.night=+b.dataset.night; show('history','night'); } else if(b.dataset.player){ state.player=decodeURIComponent(b.dataset.player); show('season','player'); } });
 function records(){
-  const all=allNightsEver(); const nights=all.map((n,i)=>({n,i})).filter(x=>!x.n.live); const R={};
+  // Records are live: tonight's games count the moment they are scored (streaks, partners, longest game, bagels, iron man,
+  // best and worst night). The one exception is the Night MVP race: an MVP is only awarded when the night is ended.
+  const all=allNightsEver(); const nights=all.map((n,i)=>({n,i})), ended=nights.filter(x=>!x.n.live); const R={};
   const games=[]; nights.forEach(({n,i})=>n.games.forEach(g=>games.push({g,i,date:n.date})));
   if(!games.length) return null;
   const day=d=>dateShort(d).replace(/^\w+,\s*/,''); const top=(o,f)=>Object.keys(o).sort((a,b)=>f(o[b])-f(o[a])||a.localeCompare(b))[0];
@@ -1721,9 +1723,9 @@ function records(){
   for(const p in seq){ let run=0,kind=null,start=null; seq[p].forEach(r=>{ if(r.w===kind) run++; else { kind=r.w; run=1; start=r; } const k=kind?'w':'l'; if(!best[k]||run>best[k].n) best[k]={p,n:run,from:start.date,to:r.date,i:r.i}; }); cur[p]={n:run,w:kind}; }
   R.winStreak=best.w; R.loseStreak=best.l; const hp=Object.keys(cur).filter(p=>cur[p].w).sort((a,b)=>cur[b].n-cur[a].n||a.localeCompare(b))[0]; R.hot=hp?{p:hp,n:cur[hp].n}:null;
   // nights: MVP count, best and worst single night
-  const mv={}; let bn=null, wn=null; nights.forEach(({n,i})=>{ const t=tally(n.games); if(!Object.keys(t).length) return; const m=mvpOf(t); mv[m]=(mv[m]||0)+1;
+  const mv={}; let bn=null, wn=null; nights.forEach(({n,i})=>{ const t=tally(n.games); if(!Object.keys(t).length) return; if(!n.live){ const m=mvpOf(t); mv[m]=(mv[m]||0)+1; }
     for(const p in t){ if(!bn||t[p].pm>bn.pm) bn={p,pm:t[p].pm,date:n.date,i}; if(!wn||t[p].pm<wn.pm) wn={p,pm:t[p].pm,date:n.date,i}; } });
-  const mp=top(mv,v=>v); R.mvp={p:mp,n:mv[mp]}; R.mvpRace=Object.keys(mv).sort((a,b)=>mv[b]-mv[a]||a.localeCompare(b)).slice(0,4).map(p=>({p,n:mv[p]})); R.bestNight=bn; R.worstNight=wn;
+  const mp=top(mv,v=>v); R.mvp=mp?{p:mp,n:mv[mp]}:null; R.mvpRace=Object.keys(mv).sort((a,b)=>mv[b]-mv[a]||a.localeCompare(b)).slice(0,4).map(p=>({p,n:mv[p]})); R.bestNight=bn; R.worstNight=wn;
   // pairs with a real sample
   const pr={}; games.forEach(x=>{ [[x.g.a,x.g.sa-x.g.sb],[x.g.b,x.g.sb-x.g.sa]].forEach(([t,d])=>{ if(t.some(p=>gOf(x.g,p))) return; const k=t.slice().sort().join(' & '); pr[k]=pr[k]||{pm:0,n:0,w:0}; pr[k].pm+=d; pr[k].n++; if(d>0) pr[k].w++; }); });
   // best and worst record together (3+ games); ties go to the better +/- per game, then the pair with more games
@@ -1740,7 +1742,7 @@ function records(){
   // bagels and games played
   const gave={}, ate={}, gp={}; games.forEach(x=>{ const d=diffs(x.g); const reg=p=>!gOf(x.g,p); for(const p in d) if(reg(p)) gp[p]=(gp[p]||0)+1; if(Math.min(x.g.sa,x.g.sb)===0){ const aw=x.g.sa>x.g.sb; (aw?x.g.a:x.g.b).filter(reg).forEach(p=>gave[p]=(gave[p]||0)+1); (aw?x.g.b:x.g.a).filter(reg).forEach(p=>ate[p]=(ate[p]||0)+1); } });
   const gv=top(gave,v=>v), at=top(ate,v=>v), ir=top(gp,v=>v); R.gave=gv?{p:gv,n:gave[gv]}:null; R.ate=at?{p:at,n:ate[at]}:null; R.iron={p:ir,n:gp[ir]};
-  R.day=day; R.nights=nights.length; R.games=games.length; return R; }
+  R.day=day; R.nights=ended.length; R.games=games.length; return R; }
 // Records as an infographic: each kind of record gets the picture that suits it (pips for a streak, bars for a race, a scoreboard
 // for a game), and each record sits next to its opposite, so there is no separate wall of tiles. Shapes and type only: no player faces.
 let recFresh=false; // set when History is opened, so Records draw in once per open and not on every sync
@@ -1753,8 +1755,8 @@ function renderRecords(){ const R=records(); const el=$('#records'); el.classLis
     <button class="rec igrow" ${pl(W.p)}><span class="igmain"><span class="igname">${escH(W.p)}</span>${pips(W.n,'w')}<span class="igsub">Longest win streak · ${span(W.from,W.to)}</span></span><span class="ignum pos">W${W.n}</span></button>
     ${hot?`<button class="rec igrow" ${pl(hot.p)}><span class="igmain"><span class="igname sm">${escH(hot.p)}</span>${pips(hot.n,'w sm')}<span class="igsub">Hot hand · still going</span></span><span class="ignum sm pos">W${hot.n}</span></button>`:''}
     <button class="rec igrow" ${pl(L.p)}><span class="igmain"><span class="igname sm">${escH(L.p)}</span>${pips(L.n,'l sm')}<span class="igsub">Cold spell · ${span(L.from,L.to)}</span></span><span class="ignum sm neg">L${L.n}</span></button></section>`;
-  const mx=R.mvpRace[0].n;
-  const race=`<section class="ig"><p class="eyebrow">Night MVP race</p>${R.mvpRace.map((m,k)=>`<button class="rec igrow" ${pl(m.p)}><span class="racename">${escH(m.p)}</span><span class="track"><span class="fill ${m.n===mx?'lead':''}" style="width:${Math.round(m.n/mx*100)}%"></span></span><span class="racen num">${m.n}</span></button>`).join('')}<p class="igsub">${R.nights} night${R.nights===1?'':'s'} played</p></section>`;
+  const mx=R.mvpRace.length?R.mvpRace[0].n:1; // no night ended yet (first night in progress): no race to show
+  const race=!R.mvpRace.length?'':`<section class="ig"><p class="eyebrow">Night MVP race</p>${R.mvpRace.map((m,k)=>`<button class="rec igrow" ${pl(m.p)}><span class="racename">${escH(m.p)}</span><span class="track"><span class="fill ${m.n===mx?'lead':''}" style="width:${Math.round(m.n/mx*100)}%"></span></span><span class="racen num">${m.n}</span></button>`).join('')}<p class="igsub">${R.nights} night${R.nights===1?'':'s'} played</p></section>`;
   const B=R.bestNight, Wn=R.worstNight, sw=Math.max(B.pm,-Wn.pm,1);
   const swing=`<section class="ig"><p class="eyebrow">Best and worst night</p><div class="swing">
     <button class="rec swl" ${ni(Wn.i)}><span class="ignum neg num">${fmt(Wn.pm)}</span><span class="swtrack"><span class="swbar neg" style="width:${Math.round(-Wn.pm/sw*100)}%"></span></span><span class="igsub">${escH(Wn.p)} · ${R.day(Wn.date)}</span></button>
@@ -2251,7 +2253,7 @@ dataRef.on('value', snap=>{
   const d=snap.val();
   if(!loaded){
     loaded=true; $('#connecting').hidden=true;
-    if(d){ ciOrder=null; applyRemote(d); ciOrder=null; startView(); claimOrg(); return; } // sort check-in on the real league, not the placeholder
+    if(d){ applyRemote(d); startView(); claimOrg(); return; }
     // nothing at /league/data: don't guess, and never write demo data over a league we couldn't read
     blocked=true; startView(); toast('No league data found. Nothing will be saved.');
     return;
@@ -2263,6 +2265,13 @@ dataRef.on('value', snap=>{
   if(sheetOpen && (!pg || scored(pg))){ hideSheet('#sheet'); state.pending=null; toast('Someone else just scored that game'); }
 }, err=>{ $('#connHint').textContent='Could not reach the league database. Check your connection and reload.'; $('#sync').className='sync off'; });
 fdb.ref('.info/connected').on('value', s=>{ $('#sync').className='sync '+(s.val()?'on':'off'); });
+// Coming back to the app: iOS can leave a home-screen app holding a dead connection, and the screen then shows old scores until
+// the socket times out. After more than a few seconds away, drop the connection and dial again; the listener above brings the
+// league up to date the moment it reconnects, and anything this phone had queued is sent.
+let awayAt=0;
+document.addEventListener('visibilitychange',()=>{ if(document.hidden){ awayAt=Date.now(); return; }
+  if(LIVE&&loaded&&awayAt&&Date.now()-awayAt>5000){ try{ fdb.goOffline(); fdb.goOnline(); }catch(e){} } awayAt=0; });
+addEventListener('online',()=>{ if(LIVE&&loaded){ try{ fdb.goOffline(); fdb.goOnline(); }catch(e){} } });
 $('#sync').onclick=()=>{ const c=$('#sync').className; toast(c.includes('on')?'Live. Everyone sees the same thing.':c.includes('off')?'Offline. Changes save here and sync when you reconnect.':'Connecting…'); };
 $('#sync').style.cssText+='width:14px;height:14px;margin:-3px;cursor:pointer;background-clip:content-box;padding:3px;';
 setTimeout(()=>{ if(!loaded) $('#connHint').textContent='Still connecting. If this hangs, the database may not be set up yet.'; }, 8000);
@@ -2348,7 +2357,7 @@ let toastT; function toast(m,ms){ const t=$('#toast'); t.textContent=m; t.hidden
 // startup happens once the league loads (see live sync above)
 window.addEventListener('hashchange',()=>{ const h=location.hash.slice(1); if(['tonight','season','bracket','history'].includes(h)&&h!==state.tab) show(h,null); });
 
-const BUILD='d5add9b6';
+const BUILD='abc6953c';
 let dismissedBuild=null;
 function showUpdate(on){ $('#updateBar').hidden=!on; $('#updateScrim').hidden=!on; }
 async function checkBuild(){ try{ const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'}); const j=await r.json(); if(j.build&&j.build!==BUILD&&j.build!==dismissedBuild){ latestBuild=j.build; showUpdate(true); } }catch(_){} }
