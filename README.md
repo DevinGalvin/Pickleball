@@ -48,7 +48,7 @@ Motion in the app shows what changed; none of it is decoration, and all of it is
 - Next game handoff: when a score is saved on a one-court night, the next pairs rise out of "Up next" into the matchup bar. Every phone sees it, not only the scorer's.
 - Toggles: the highlight slides between options.
 - Night recap sheet: your record first, the +/− rolls up, then the tiles, then the MVP line. About a second and a half.
-- Records: bars grow, dots and balls count in and the race line draws, each time History is opened. Each panel waits until it scrolls into view, so the ones below the fold are not finished before anyone sees them.
+- Records: bars grow, dots and balls count in and the race line draws, each time History is opened. The drawing inside each panel waits until the panel scrolls into view, so the ones below the fold are not finished before anyone sees them. Only the drawing waits: the card, its title, names and numbers are always visible, so the page never looks like it ends at the fold.
 - Rule for anything new: an animation that plays on arrival starts when its element is on screen, not when the page loads.
 
 ## Partner history
