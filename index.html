@@ -897,11 +897,20 @@ function nextGame(present, played){
 // Games played at the same time share a round number (r). Older games have none; each counts as its own round.
 function lastRound(played){ if(!played.length) return []; const L=played[played.length-1]; return L.r!=null? played.filter(g=>g.r===L.r) : [L]; }
 function nextR(games){ return games.length? ((games[games.length-1].r ?? games.length)+1) : 1; }
+// Court 2 is the worse court. On a two-court night each game carries c (1 or 2), so the draw can share court 2 out.
+// Who plays is decided first; the courts only decide where, so balancing them never makes anyone wait longer.
+function c2Count(games){ const m={}; games.forEach(g=>{ if(g.c===2) [...g.a,...g.b].forEach(p=>m[p]=(m[p]||0)+1); }); return m; }
+// squared, so one player piling up court 2 games outweighs a few with one each
+function c2Load(g,tonight,seasonC2){ return [...g.a,...g.b].reduce((s,p)=>s+(tonight[p]||0)**2*100+(seasonC2[p]||0),0); }
 // A round is one game per court. Court 2 only fills when 4 more people are free after court 1 is set.
+// The foursome with more court 2 games tonight gets court 1; ties go to fewer court 2 games this season.
 function nextRound(present, played, courts){
   const g1=nextGame(present, played); if(!g1) return null;
   const out=[g1];
-  if(courts>1){ const rest=[...present].filter(p=>!inGame(g1,p)); if(rest.length>=4){ const g2=nextGame(rest, played); if(g2) out.push(g2); } }
+  if(courts>1){ const rest=[...present].filter(p=>!inGame(g1,p)); if(rest.length>=4){ const g2=nextGame(rest, played); if(g2){
+    const tn=c2Count(played), ss=c2Count(state.nights.filter(n=>n.season===season().id&&!n.po).flatMap(n=>n.games));
+    const d=c2Load(g1,tn,ss)-c2Load(g2,tn,ss); if(d<0||(d===0&&Math.random()<.5)) out.unshift(g2); else out.push(g2); // a tie is a coin flip, so the leftover foursome isn't always court 2
+    out.forEach((g,i)=>g.c=i+1); } } }
   out.forEach(g=>{ const L=lineFor(g); if(L!==null) g.line=L; }); // set when drawn, frozen from then on
   return out;
 }
@@ -911,13 +920,13 @@ function roundKey(games){ return games.map(g=>[g.a.slice().sort().join('&'),g.b.
 function nextKey(base,round){ return [active().sort().join(','),state.tonight.courts||1,base,roundKey(round)].join('#'); }
 function upNext(){ const T=state.tonight, cur=T.current, k=nextKey(T.games.length,cur);
   if(T.next&&T.next.key===k) return T.next.round;
-  const r=nextR(T.games); const nx=nextRound(active(),T.games.concat(cur.map(g=>({a:g.a,b:g.b,sa:11,sb:0,r}))),T.courts||1);
-  T.next=nx?{key:k,round:nx.map(g=>({a:g.a,b:g.b}))}:null; persist(); return T.next&&T.next.round; }
+  const r=nextR(T.games); const nx=nextRound(active(),T.games.concat(cur.map(g=>({a:g.a,b:g.b,sa:11,sb:0,r,...(g.c?{c:g.c}:{})}))),T.courts||1);
+  T.next=nx?{key:k,round:nx.map(g=>({a:g.a,b:g.b,...(g.c?{c:g.c}:{})}))}:null; persist(); return T.next&&T.next.round; }
 // the round just finished: start the promised one if it still fits
 function takeNext(){ const T=state.tonight, N=T.next, LR=lastRound(T.games); if(!N||!LR.length) return null;
   if(N.key!==nextKey(T.games.length-LR.length,LR)) return null;
   const A=active(); if(N.round.some(g=>[...g.a,...g.b].some(p=>!A.includes(p)))) return null;
-  return N.round.map(g=>{ const L=lineFor(g); return {a:g.a.slice(),b:g.b.slice(),...(L!==null?{line:L}:{})}; }); }
+  return N.round.map(g=>{ const L=lineFor(g); return {a:g.a.slice(),b:g.b.slice(),...(g.c?{c:g.c}:{}),...(L!==null?{line:L}:{})}; }); }
 // ---------- the line ----------
 // Team strength = average of the two players' season ratings; the spread is the gap, to the half point. Positive = Side A favored.
 // No line until every player in the game has MIN_LINE_GAMES season games, so one hot night can't set a number.
@@ -938,7 +947,7 @@ const scored=g=>g.sa!=null&&g.sb!=null;
 function flushScored(){
   const T=state.tonight; const cur=normCur(T.current); T.current=null; if(!cur) return;
   const done=cur.filter(scored); if(!done.length) return;
-  const r=nextR(T.games); done.forEach(g=>T.games.push({a:g.a,b:g.b,sa:g.sa,sb:g.sb,r,...(hasLine(g)?{line:g.line}:{}),...(g.m!=null?{m:g.m}:{}),...guTag(g)}));
+  const r=nextR(T.games); done.forEach(g=>T.games.push({a:g.a,b:g.b,sa:g.sa,sb:g.sb,r,...(g.c?{c:g.c}:{}),...(hasLine(g)?{line:g.line}:{}),...(g.m!=null?{m:g.m}:{}),...guTag(g)}));
 }
 
 // ---------- navigation ----------
@@ -1141,7 +1150,7 @@ function boardHtml(g,i,multi){
   const done=scored(g);
   const nm=p=>p.replace(/&/g,'&amp;').replace(/</g,'&lt;');
   return `<div class="board ${done?'done':''}">
-    ${multi?`<div class="boardhdr"><span class="ct">Court ${i+1}</span><span class="st">${done?'Waiting on the other court':poSt(g)||'Playing'}</span></div>`:''}
+    ${multi?`<div class="boardhdr"><span class="ct">Court ${g.c||i+1}</span><span class="st">${done?'Waiting on the other court':poSt(g)||'Playing'}</span></div>`:''}
     <div class="matchup pressable ${done?'':'changeBtn'}" data-i="${i}" role="${done?'':'button'}" aria-label="${done?'':'Change matchup'}"><div class="tm a"><span class="lbl">Side A</span><b>${g.a.map(nm).join(' & ')}</b>${done?'':histLine(g,'a')}</div>${poVs(g)||`<span class="vsx">vs${done?'':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h11M15 4l3 3-3 3M17 17H6M9 14l-3 3 3 3"/></svg>'}</span>`}<div class="tm b"><span class="lbl">Side B</span><b>${g.b.map(nm).join(' & ')}</b>${done?'':histLine(g,'b')}</div></div>
     <div class="courtwrap ${done?'done':''}">${COURT_SVG}
     ${hasLine(g)?`<span class="linelbl">${lineText(g)}</span>`:''}
@@ -1216,7 +1225,7 @@ function renderCourt(){
   $('#sitting').innerHTML=sitting.map(p=>`<button class="sitnm" data-p="${encodeURIComponent(p)}">${escH(p)}</button>`).join(', ')+LATE.map(p=>`<button class="latehere" data-p="${encodeURIComponent(p)}"><span>${escH(p)} · late</span><b>Here now</b></button>`).join('');
   const side=sitting.length||LATE.length; $('#sitPanel').hidden=!side; $('#nextPanel').style.gridColumn=side?'':'1 / -1';
   const nxt=upNext();
-  $('#nextNames').innerHTML=nxt?nxt.map((g,i)=>`${nxt.length>1?`<span class="vs">C${i+1}</span>`:''}${g.a.join(' & ')}<span class="vs">vs</span>${g.b.join(' & ')}`).join('<br>'):'';
+  $('#nextNames').innerHTML=nxt?nxt.map((g,i)=>`${nxt.length>1?`<span class="vs">C${g.c||i+1}</span>`:''}${g.a.join(' & ')}<span class="vs">vs</span>${g.b.join(' & ')}`).join('<br>'):'';
   $('#log').innerHTML = logHtml(T.games,true) || '<p class="hint">No games yet. Play, then enter the final score.</p>';
   if(T.games.length>logCount){ const f=$('#log .item'); if(f) f.classList.add('new'); } logCount=T.games.length;
   $('#undoBtn').disabled=T.games.length===0&&!cur.some(scored); $('#endNight').textContent=T.games.length||cur.some(scored)?'End night':'Cancel night';
@@ -1252,7 +1261,7 @@ $('#undoBtn').onclick=()=>asScorer(()=>{ haptic();
   const open=cur.filter(scored).sort((x,y)=>(y.at||0)-(x.at||0))[0];
   if(open){ delete open.sa; delete open.sb; delete open.at; renderCourt(); persist(); toast('Score removed'); return; }
   const LR=lastRound(T.games); if(!LR.length) return;
-  T.games=T.games.filter(g=>!LR.includes(g)); T.current=LR.map(g=>({a:g.a,b:g.b,...(hasLine(g)?{line:g.line}:{})}));
+  T.games=T.games.filter(g=>!LR.includes(g)); T.current=LR.map(g=>({a:g.a,b:g.b,...(g.c?{c:g.c}:{}),...(hasLine(g)?{line:g.line}:{})}));
   renderCourt(); persist(); toast(LR.length>1?'Last round reopened':'Last score removed');
 });
 function saveNight(){
@@ -1294,7 +1303,7 @@ function pendingScore(p){
 function updateSheet(){
   const p=state.pending; const cur=normCur(state.tonight.current)||[]; const g=p.edit?p.edit.games[p.edit.i]:cur[p.idx]; if(!g) return; const sc=pendingScore(p);
   const margin=sc?Math.abs(sc.sa-sc.sb):null; $('.scores').classList.toggle('pick',!p.win);
-  $('#sheetTitle').textContent=p.edit?(p.win?`Game ${p.edit.i+1} score`:`Game ${p.edit.i+1}: who won?`):(cur.length>1?`Court ${p.idx+1}: `:'')+(p.win?'Final score':'Who won?');
+  $('#sheetTitle').textContent=p.edit?(p.win?`Game ${p.edit.i+1} score`:`Game ${p.edit.i+1}: who won?`):(cur.length>1?`Court ${cur[p.idx].c||p.idx+1}: `:'')+(p.win?'Final score':'Who won?');
   ['a','b'].forEach(s=>{ const won=p.win===s; const box=$('#box'+s.toUpperCase()), el=$('#val'+s.toUpperCase()), tag=$('#tag'+s.toUpperCase());
     const v=!p.win?null:won?(p.deuce?p.w:11):(p.deuce?(p.w===null?null:p.w-2):p.lo);
     el.textContent=!p.win?'':v===null?'–':v; el.classList.toggle('empty',v===null);
@@ -1322,7 +1331,7 @@ $('#saveScore').onclick=()=>{ const p=state.pending,T=state.tonight; const sc=pe
   // playoff night: every game is saved the moment it is scored, because two courts run two separate matches
   if(T.po&&g.m!=null){ T.games.push({a:g.a,b:g.b,sa:g.sa,sb:g.sb,r:nextR(T.games),m:g.m,...(hasLine(g)?{line:g.line}:{})}); const rest=cur.filter(x=>x!==g); T.current=rest.length?rest:null; }
   // the round is over once every court has a score; then it goes into the log as one round and the next one is drawn
-  else if(cur.every(scored)){ const r=nextR(T.games); cur.forEach(x=>T.games.push({a:x.a,b:x.b,sa:x.sa,sb:x.sb,r,...(hasLine(x)?{line:x.line}:{}),...guTag(x)})); T.current=null; }
+  else if(cur.every(scored)){ const r=nextR(T.games); cur.forEach(x=>T.games.push({a:x.a,b:x.b,sa:x.sa,sb:x.sb,r,...(x.c?{c:x.c}:{}),...(hasLine(x)?{line:x.line}:{}),...guTag(x)})); T.current=null; }
   hideSheet('#sheet'); persist();
   // play the result on the board that just finished, then draw what comes next
   playResult(p.idx, sc.sa, sc.sb); setTimeout(renderCourt, 1500);
@@ -2191,7 +2200,7 @@ function matchupActions(i){ const cur=normCur(state.tonight.current)||[]; const 
   if(state.tonight.po){ if(!admin()){ toast('An organizer can change who plays this game.'); return; } openPick(i); return; }
   const [a1,a2]=g.a,[b1,b2]=g.b; const lineOf=x=>{ const L=lineFor(x); if(L!==null) x.line=L; else delete x.line; };
   const apply=(a,b)=>{ haptic(); g.a=a; g.b=b; lineOf(g); renderCourt(); persist(); };
-  actionSheet(cur.length>1?`Court ${i+1}`:'This game',`${g.a.join(' & ')} vs ${g.b.join(' & ')}`,[
+  actionSheet(cur.length>1?`Court ${g.c||i+1}`:'This game',`${g.a.join(' & ')} vs ${g.b.join(' & ')}`,[
     {label:`${a1} & ${b1} vs ${a2} & ${b2}`,run:()=>apply([a1,b1],[a2,b2])},
     {label:`${a1} & ${b2} vs ${a2} & ${b1}`,run:()=>apply([a1,b2],[a2,b1])},
     {label:'Redraw with different players',run:()=>{ const others=cur.filter(x=>x!==g); const pool=active().filter(p=>!others.some(x=>inGame(x,p)));
@@ -2209,7 +2218,7 @@ function matchupActions(i){ const cur=normCur(state.tonight.current)||[]; const 
 let pick=null;
 function openPick(i){ const cur=normCur(state.tonight.current)||[]; const g=cur[i]; if(!g||scored(g)) return;
   const others=cur.filter(x=>x!==g); const pool=active().filter(p=>!others.some(x=>inGame(x,p))).sort((x,y)=>x.localeCompare(y));
-  pick={i,pool,sel:[]}; $('#pickTitle').textContent=cur.length>1?`Court ${i+1}: pick the players`:'Pick the players'; renderPick(); showSheet('#pickSheet'); }
+  pick={i,pool,sel:[]}; $('#pickTitle').textContent=cur.length>1?`Court ${g.c||i+1}: pick the players`:'Pick the players'; renderPick(); showSheet('#pickSheet'); }
 function renderPick(){ const s=pick.sel;
   const pg=state.tonight.po&&(normCur(state.tonight.current)||[])[pick.i]; const pt=pg&&poTeamsOf(pg);
   $('#pickSub').textContent=s.length<2?(pt?`Tap two for Side A (${pt[0]}).`:'Tap two for Side A.'):s.length<4&&pt?`Now two for Side B (${pt[1]}).`:s.length<4?'Now two for Side B.':`${s[0]} & ${s[1]} vs ${s[2]} & ${s[3]}`;
@@ -2431,7 +2440,7 @@ let toastT; function toast(m,ms){ const t=$('#toast'); t.textContent=m; t.hidden
 // startup happens once the league loads (see live sync above)
 window.addEventListener('hashchange',()=>{ const h=location.hash.slice(1); if(['tonight','season','bracket','history'].includes(h)&&h!==state.tab) show(h,null); });
 
-const BUILD='512f4375';
+const BUILD='dfb1edc4';
 let dismissedBuild=null;
 function showUpdate(on){ $('#updateBar').hidden=!on; $('#updateScrim').hidden=!on; }
 async function checkBuild(){ try{ const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'}); const j=await r.json(); if(j.build&&j.build!==BUILD&&j.build!==dismissedBuild){ latestBuild=j.build; showUpdate(true); } }catch(_){} }

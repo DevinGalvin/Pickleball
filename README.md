@@ -122,3 +122,7 @@ With 8 or more checked in, the check-in screen offers a second court. It is neve
 - Clutch (took Iron man's place): best record in games decided by 2, and "Heartbreak" for the worst if it is a losing one. 3 or more such games to qualify, a dot per game.
 - Streak callout: a player on 5+ straight wins this season (`STREAK_MIN`) gets a small lime W6 tag under his name on the court. When that streak is ended, the phone that saved the score shows "Kevin & Tom ended Joe's 6-game streak" for 4 seconds. Wins only; losing streaks stay in Records. Not on playoff night. The night recap gets a "Win streaks" card when a streak of 5+ is still going after that night or was ended during it (with who ended it).
 - Night MVP is the best +/- of the night; ties go to more wins, then fewer games. There is no minimum number of games.
+
+## Court 2
+
+Court 2 is the worse court. On a two-court night each game remembers its court, and who plays is decided first; the courts only decide where, so balancing never makes anyone wait. The foursome with more court 2 games tonight gets court 1 (squared, so one player piling up court 2 games outweighs several with one each); ties go to court 2 games this season, then a coin flip. Both courts still finish before the next round is drawn.
