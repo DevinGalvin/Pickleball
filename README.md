@@ -126,3 +126,7 @@ With 8 or more checked in, the check-in screen offers a second court. It is neve
 ## Court 2
 
 Court 2 is the worse court. On a two-court night each game remembers its court, and who plays is decided first; the courts only decide where, so balancing never makes anyone wait. The foursome with more court 2 games tonight gets court 1 (squared, so one player piling up court 2 games outweighs several with one each); ties go to court 2 games this season, then a coin flip. Both courts still finish before the next round is drawn.
+
+## Sitting this game
+
+Who's sitting is a line under the court ("Sitting this game"), not a panel beside "Up next", so it reads as now, not next. "Up next" gets the full width. Anyone sitting now who is in the next game gets a lime "up next" tag.

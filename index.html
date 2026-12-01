@@ -173,6 +173,12 @@ header.top .date{white-space:nowrap}
 .winbtn{min-height:50px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel);font-family:var(--display);font-weight:800;font-size:var(--t-num);text-transform:uppercase;letter-spacing:.5px}
 .winbtn:hover{background:var(--ball);color:var(--ball-ink);border-color:var(--ball)}
 .queue{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#nextPanel{grid-column:1 / -1 !important}
+.sitline{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:2px 4px;min-height:32px}
+.sitline .names{display:flex;flex-wrap:wrap;align-items:center;gap:0 4px;font-size:15px;font-weight:600}
+.sitline .latehere{flex-basis:100%}
+.sitline .sep{color:var(--mute);margin:0 6px}
+.upnx{display:inline-block;margin-left:4px;padding:1px 7px;border-radius:999px;background:var(--ball);color:var(--ball-ink);font-size:11px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;vertical-align:middle}
 .queue .panel{padding:12px;display:flex;flex-direction:column;justify-content:center}
 .queue .names{font-weight:600;font-size:15px;margin-top:4px}
 .queue .vs{color:var(--mute);font-weight:500;font-size:13px;margin:0 4px}
@@ -623,9 +629,10 @@ nav.tabs button.on svg{transform:translateY(-2px) scale(1.08)}
         <div class="row" style="gap:8px"><button class="ghost" id="editPresent">Who's here</button><button class="ghost" id="undoBtn">Undo</button></div></div>
       <!-- one board per court in play; rendered by renderCourt -->
       <div class="courts" id="courts"></div>
+      <!-- who's sitting belongs to the game being played, so it sits under the court, not beside "Up next" -->
+      <div class="sitline" id="sitPanel"><p class="eyebrow" id="sitEyebrow">Sitting this game</p><div class="names" id="sitting"></div></div>
       <div class="queue" id="queue">
         <div class="panel" id="nextPanel"><p class="eyebrow">Up next</p><div class="names" id="nextNames"></div></div>
-        <div class="panel" id="sitPanel"><p class="eyebrow" id="sitEyebrow">Sitting</p><div class="names" id="sitting"></div></div>
       </div>
       <div><p class="eyebrow" style="margin-bottom:8px">Tonight so far</p><div class="log" id="log"></div></div>
       <button class="ghost" id="endNight" style="align-self:center;border:0;color:var(--mute)">End night</button>
@@ -1221,8 +1228,9 @@ function renderCourt(){
   stopSims(); $('#courts').classList.toggle('serve',fresh); $('#courts').classList.toggle('multi',multi); $('#courts').innerHTML=cur.map((g,i)=>boardHtml(g,i,multi)).join('');
   document.querySelectorAll('#courts .board').forEach((b,i)=>{ const g=cur[i]; sims[i]=scored(g)?null:new ServeCue(b.querySelector('svg.sim'),g,fresh); });
   const sitting=active().filter(p=>!cur.some(g=>inGame(g,p))); const LATE=[...lateSet()].filter(p=>T.present.has(p));
-  $('#sitEyebrow').textContent=sitting.length||!LATE.length?'Sitting':'Running late';
-  $('#sitting').innerHTML=sitting.map(p=>`<button class="sitnm" data-p="${encodeURIComponent(p)}">${escH(p)}</button>`).join(', ')+LATE.map(p=>`<button class="latehere" data-p="${encodeURIComponent(p)}"><span>${escH(p)} · late</span><b>Here now</b></button>`).join('');
+  $('#sitEyebrow').textContent=sitting.length||!LATE.length?'Sitting this game':'Running late';
+  const nx0=upNext()||[]; const upN=p=>nx0.some(g=>inGame(g,p)); // sitting now but in the next game: say so, so nobody wonders
+  $('#sitting').innerHTML=sitting.map(p=>`<button class="sitnm" data-p="${encodeURIComponent(p)}">${escH(p)}</button>${upN(p)?'<span class="upnx">up next</span>':''}`).join('<span class="sep" aria-hidden="true">·</span>')+LATE.map(p=>`<button class="latehere" data-p="${encodeURIComponent(p)}"><span>${escH(p)} · late</span><b>Here now</b></button>`).join('');
   const side=sitting.length||LATE.length; $('#sitPanel').hidden=!side; $('#nextPanel').style.gridColumn=side?'':'1 / -1';
   const nxt=upNext();
   $('#nextNames').innerHTML=nxt?nxt.map((g,i)=>`${nxt.length>1?`<span class="vs">C${g.c||i+1}</span>`:''}${g.a.join(' & ')}<span class="vs">vs</span>${g.b.join(' & ')}`).join('<br>'):'';
@@ -1540,7 +1548,7 @@ function renderCourtPO(){
   document.querySelectorAll('#courts .board').forEach((b,i)=>{ sims[i]=new ServeCue(b.querySelector('svg.sim'),next[i],fresh); });
   $('#queue').hidden=!next.length;
   const sitting=active().filter(p=>!next.some(g=>inGame(g,p))); const LATE=[...lateSet()].filter(p=>T.present.has(p));
-  $('#sitEyebrow').textContent=sitting.length||!LATE.length?'Sitting':'Running late';
+  $('#sitEyebrow').textContent=sitting.length||!LATE.length?'Sitting this game':'Running late';
   $('#sitting').innerHTML=sitting.map(p=>`<button class="sitnm" data-p="${encodeURIComponent(p)}">${escH(p)}</button>`).join(', ')+LATE.map(p=>`<button class="latehere" data-p="${encodeURIComponent(p)}"><span>${escH(p)} · late</span><b>Here now</b></button>`).join('');
   const side=sitting.length||LATE.length; $('#sitPanel').hidden=!side; $('#nextPanel').style.gridColumn=side?'':'1 / -1';
   // up next: the next round of matches, or the final
@@ -2440,7 +2448,7 @@ let toastT; function toast(m,ms){ const t=$('#toast'); t.textContent=m; t.hidden
 // startup happens once the league loads (see live sync above)
 window.addEventListener('hashchange',()=>{ const h=location.hash.slice(1); if(['tonight','season','bracket','history'].includes(h)&&h!==state.tab) show(h,null); });
 
-const BUILD='dfb1edc4';
+const BUILD='9ed61dac';
 let dismissedBuild=null;
 function showUpdate(on){ $('#updateBar').hidden=!on; $('#updateScrim').hidden=!on; }
 async function checkBuild(){ try{ const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'}); const j=await r.json(); if(j.build&&j.build!==BUILD&&j.build!==dismissedBuild){ latestBuild=j.build; showUpdate(true); } }catch(_){} }
