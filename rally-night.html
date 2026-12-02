@@ -527,11 +527,13 @@ nav.tabs button.on svg{transform:translateY(-2px) scale(1.08)}
 .myg .s{font-family:var(--display);font-weight:800;font-size:var(--t-num);line-height:1;color:var(--mute)}.myg.w .s{color:var(--fg)}
 .myg small{font-size:12px;color:var(--mute);overflow-wrap:anywhere}
 .igdiv{height:1px;background:var(--line)}
-/* Week by week: everyone's rank night by night; one player in lime, the rest quiet. Tap a name to follow someone else. */
+/* Week by week: everyone's rating night by night, so the gaps are real; one player in lime, the two next to him a little brighter, the rest quiet. Tap a name to follow someone else. */
 .racechart{display:block;width:100%;height:auto;overflow:visible}
 .racechart .ln{fill:none;stroke:#35505f;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .racechart .ln.me{stroke:var(--ball);stroke-width:3}
 .racechart .dot{fill:#35505f;transform-box:fill-box;transform-origin:center}.racechart .dot.me{fill:var(--ball)}
+.racechart .ln.nb{stroke:#7d97a6;stroke-width:2}.racechart .dot.nb{fill:#7d97a6}.racechart text.nm.nb{fill:var(--fg)}
+.racechart .lead{fill:none;stroke:var(--line);stroke-width:1}.racechart .zero{fill:none;stroke:#3d5868;stroke-width:1;stroke-dasharray:3 4}
 .racechart text{font-family:var(--body,inherit);font-size:11px;fill:var(--mute)}
 .racechart text.nm{font-size:12.5px;font-weight:600;cursor:pointer}.racechart text.nm.me{fill:var(--ball)}
 .racechart .hit{fill:transparent;cursor:pointer}
@@ -1763,8 +1765,11 @@ function records(){
   const cb=cq.slice().sort((a,b)=>cp(b)-cp(a)||cn(b)-cn(a)||a.localeCompare(b))[0], cw=cq.slice().sort((a,b)=>cp(a)-cp(b)||cn(b)-cn(a)||a.localeCompare(b))[0];
   R.clutch=cb?{p:cb,...cl[cb]}:null; R.heart=cw&&cw!==cb&&cl[cw].l>cl[cw].w?{p:cw,...cl[cw]}:null; R.close=games.filter(x=>Math.abs(x.g.sa-x.g.sb)===2).length;
   R.day=day; R.nights=ended.length; R.games=games.length; return R; }
-// Week by week: each player's rank after every night of the season (tonight included while it is being played).
-function raceData(){ const N=allNights(); if(N.length<2) return null; const games=[]; const rows=N.map(n=>{ games.push(...n.games); const r={}; ranking(false,games.slice()).filter(x=>x.s).forEach((x,i)=>r[x.p]=i+1); return {date:n.date,r}; });
+// Week by week: each player's rating after every night of the season (tonight included while it is being played), so the
+// height of a line is the real gap between players, not just the order. r = Standings rank, v = rating. Everyone in the
+// standings is on it: leaving the one-night players off was tried and dropped, because the caption's "ahead of" and "behind"
+// then skipped real neighbours in the standings.
+function raceData(){ const N=allNights(); if(N.length<2) return null; const games=[]; const rows=N.map(n=>{ games.push(...n.games); const r={}, v={}; ranking(false,games.slice()).filter(x=>x.s).forEach((x,i)=>{ r[x.p]=i+1; v[x.p]=x.rating; }); return {date:n.date,r,v}; });
   const last=rows[rows.length-1].r; return {rows,players:Object.keys(last).sort((a,b)=>last[a]-last[b])}; }
 // Head to head: any two players, against each other and as partners, over every night on record.
 let h2A=null, h2B=null, raceWho=null;
@@ -1810,20 +1815,33 @@ function renderRecords(){ const ae=document.activeElement; if(ae&&(ae.id==='h2A'
     ${R.ate?`<button class="rec igrow" ${pl(R.ate.p)}><span class="igmain"><span class="igname sm">${escH(R.ate.p)} <em>ate</em></span>${rings(R.ate.n,'l')}</span><span class="ignum sm neg num">${R.ate.n}</span></button>`:''}</section>`:'';
   // Week by week
   const RD=raceData(); let chart='';
-  if(RD){ const who=RD.players.includes(raceWho)?raceWho:RD.players.includes(me())?me():RD.players[0]; const n=RD.players.length, k=RD.rows.length, W=340, L=22, Rt=W-78, rh=26, top=10, H=top+rh*(n-1)+26;
-    const X=i=>L+(Rt-L)*(k===1?0:i/(k-1)), Y=r=>top+rh*(r-1);
-    const path=p=>{ let d='',prev=null; RD.rows.forEach((row,i)=>{ const r=row.r[p]; if(r==null){ prev=null; return; } const x=X(i), y=Y(r); if(prev==null) d+=`M${x.toFixed(1)} ${y}`; else { const mx=((prev.x+x)/2).toFixed(1); d+=`C${mx} ${prev.y} ${mx} ${y} ${x.toFixed(1)} ${y}`; } prev={x,y}; }); return d; };
-    const first=p=>RD.rows.findIndex(row=>row.r[p]!=null);
+  if(RD){ const P=RD.players, who=P.includes(raceWho)?raceWho:P.includes(me())?me():P[0], n=P.length, k=RD.rows.length, W=340, L=30, Rt=W-84, GAP=22, top=14, PH=Math.max(360,GAP*(n-1)+10), H=top+PH+26;
+    // the scale fits the ratings on the chart, with a little air above and below
+    const vals=RD.rows.flatMap(row=>P.map(p=>row.v[p]).filter(v=>v!=null)), vmax=Math.max(...vals), vmin=Math.min(...vals), pad=Math.max(.05,(vmax-vmin)*.04), hi=vmax+pad, lo=vmin-pad;
+    const X=i=>L+(Rt-L)*(k===1?0:i/(k-1)), Y=v=>top+(hi-v)/(hi-lo)*PH, f1=x=>x.toFixed(1), end=p=>RD.rows[k-1].v[p];
+    const path=p=>{ let d='',prev=null; RD.rows.forEach((row,i)=>{ const v=row.v[p]; if(v==null){ prev=null; return; } const x=X(i), y=Y(v); if(prev==null) d+=`M${f1(x)} ${f1(y)}`; else { const mx=f1((prev.x+x)/2); d+=`C${mx} ${f1(prev.y)} ${mx} ${f1(y)} ${f1(x)} ${f1(y)}`; } prev={x,y}; }); return d; };
+    const first=p=>RD.rows.findIndex(row=>row.v[p]!=null);
+    // names sit level with their dot, but never closer than GAP (so each stays tappable): a crowded group spreads out around its dots, tied to them by a short line
+    const fit=(c,m)=>Math.min(Math.max(c,top-2+(m-1)*GAP/2),top+PH+2-(m-1)*GAP/2);
+    let cl=P.map(p=>({ps:[p],c:fit(Y(end(p)),1)}));
+    for(let again=true;again;){ again=false; for(let i=0;i<cl.length-1;i++){ const a=cl[i], b=cl[i+1]; if((b.c-(b.ps.length-1)*GAP/2)-(a.c+(a.ps.length-1)*GAP/2)<GAP){ const ps=a.ps.concat(b.ps); cl.splice(i,2,{ps,c:fit(ps.reduce((s,p)=>s+Y(end(p)),0)/ps.length,ps.length)}); again=true; break; } } }
+    const ly={}; cl.forEach(c=>c.ps.forEach((p,j)=>ly[p]=c.c-(c.ps.length-1)*GAP/2+j*GAP));
+    // the man right above and right below whoever is followed stand out a little: who he is chasing, who is chasing him
+    const wi=P.indexOf(who), nb=[P[wi-1],P[wi+1]].filter(Boolean), cls=p=>p===who?' me':nb.includes(p)?' nb':'';
     // draw-in timing: the whole chart takes D seconds to cross; a line that starts at night f waits its share of D and takes the rest
     const D=1.2, T0=.25, at=i=>T0+D*(k===1?0:i/(k-1)), tm=p=>{ const f=first(p); return `style="--t0:${at(f).toFixed(2)}s;--dur:${Math.max(.01,D-(at(f)-T0)).toFixed(2)}s"`; };
-    const lines=RD.players.filter(p=>p!==who).concat([who]).map(p=>`<path class="ln${p===who?' me':''}" pathLength="1" ${tm(p)} d="${path(p)}"/>`+(p===who?RD.rows.map((row,i)=>row.r[p]!=null?`<circle class="dot me" style="--t0:${(at(i)-.05).toFixed(2)}s" cx="${X(i).toFixed(1)}" cy="${Y(row.r[p])}" r="3.5"/>`:'').join(''):`<circle class="dot" style="--t0:${(first(p)===k-1?at(k-1)-.2:at(k-1)-.1).toFixed(2)}s" cx="${X(k-1)}" cy="${Y(RD.rows[k-1].r[p])}" r="2.5"/>`)).join('');
-    const names=RD.players.map((p,i)=>`<text class="nm${p===who?' me':''}" x="${Rt+10}" y="${Y(i+1)+4}" data-race="${encodeURIComponent(p)}">${i+1}  ${escH(p)}</text><rect class="hit" x="${Rt+4}" y="${Y(i+1)-13}" width="${W-Rt}" height="26" data-race="${encodeURIComponent(p)}"/>`).join('');
-    const f=first(who), r0=RD.rows[f].r[who], r1=RD.rows[k-1].r[who], ord=x=>x+(x%10===1&&x!==11?'st':x%10===2&&x!==12?'nd':x%10===3&&x!==13?'rd':'th');
-    const hi=Math.min(...RD.rows.map(row=>row.r[who]).filter(x=>x!=null));
+    const lines=P.filter(p=>p!==who&&!nb.includes(p)).concat(nb,[who]).map(p=>`<path class="ln${cls(p)}" pathLength="1" ${tm(p)} d="${path(p)}"/>`+(p===who?RD.rows.map((row,i)=>row.v[p]!=null?`<circle class="dot me" style="--t0:${(at(i)-.05).toFixed(2)}s" cx="${f1(X(i))}" cy="${f1(Y(row.v[p]))}" r="3.5"/>`:'').join(''):`<circle class="dot${cls(p)}" style="--t0:${(at(k-1)-.1).toFixed(2)}s" cx="${X(k-1)}" cy="${f1(Y(end(p)))}" r="${nb.includes(p)?3:2.5}"/>`)).join('');
+    const leads=P.map(p=>`<path class="lead" d="M${Rt+4} ${f1(Y(end(p)))}L${Rt+9} ${f1(ly[p])}"/>`).join('');
+    const names=P.map(p=>`<text class="nm${cls(p)}" x="${Rt+13}" y="${f1(ly[p]+4)}" data-race="${encodeURIComponent(p)}">${RD.rows[k-1].r[p]}  ${escH(p)}</text><rect class="hit" x="${Rt+4}" y="${f1(ly[p]-GAP/2)}" width="${W-Rt-4}" height="${GAP}" data-race="${encodeURIComponent(p)}"/>`).join('');
+    const even=lo<0&&hi>0?`<path class="zero" d="M${L} ${f1(Y(0))}H${Rt}"/><text x="0" y="${f1(Y(0)+4)}">even</text>`:'';
+    // the caption is the gap in words: to the man above, to the man below, and how far he moved on the last night
+    const g=x=>Math.abs(x).toFixed(2), now=end(who), was=k>1?RD.rows[k-2].v[who]:null, gap=(q,w)=>Math.abs(end(q)-now)<.005?`level with ${escH(q)}`:`${g(end(q)-now)} ${w} ${escH(q)}`;
+    const bits=[wi>0?gap(P[wi-1],'behind'):'',wi<n-1?gap(P[wi+1],'ahead of'):''].filter(Boolean);
+    const move=was==null?'':Math.abs(now-was)<.005?' No change this week.':` ${now>was?'Up':'Down'} ${g(now-was)} this week.`;
     chart=`<section class="ig"><p class="eyebrow">Week by week · ${escH(season().name)}</p>
-      <svg class="racechart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Rank by night"><g>${lines}</g>${names}
+      <svg class="racechart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Rating by night">${even}${leads}<g>${lines}</g>${names}
         <text x="${L}" y="${H-4}">${R.day(RD.rows[0].date)}</text><text x="${Rt}" y="${H-4}" text-anchor="end">${R.day(RD.rows[k-1].date)}</text></svg>
-      <p class="igsub">${escH(who)}: ${r0===r1?`${ord(r1)} then, ${ord(r1)} now`:`${ord(r0)} after ${R.day(RD.rows[f].date)}, ${ord(r1)} now`}${hi<Math.min(r0,r1)?` · peaked at ${ord(hi)}`:''}. Tap a name to follow someone else.</p></section>`; }
+      <p class="igsub">${escH(who)}${bits.length?': '+bits.join(', ')+'.':':'}${move} Tap a name to follow someone else.</p></section>`; }
   // Head to head
   const everyone=PLAYERS.slice().sort((a,b)=>a.localeCompare(b)); let h2='';
   if(everyone.length>1){ if(!everyone.includes(h2A)) h2A=me()||everyone[0];
