@@ -130,3 +130,7 @@ Court 2 is the worse court. On a two-court night each game remembers its court, 
 ## Sitting this game
 
 Who's sitting is a line under the court ("Sitting this game"), not a panel beside "Up next", so it reads as now, not next. "Up next" gets the full width. Anyone sitting now who is in the next game gets a lime "up next" tag.
+
+## Rotation
+
+Each draw scores every possible foursome and split and picks the cheapest. Costs, highest first: games behind the leader, a repeat partner (more if they partnered in the last two rounds), an exact rematch (more if recent), sitting out twice in a row, a repeat opponent. First serve goes to whoever in the game has served first the fewest times tonight, then this season; the server is `a[1]`.

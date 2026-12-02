@@ -885,6 +885,12 @@ function nextGame(present, played){
     g.a.forEach(x=>g.b.forEach(y=>{ opp[pairKey(x,y)]=(opp[pairKey(x,y)]||0)+1; })); });
   // "sat last" means sat out the whole previous round (both courts when there were two)
   const LR=lastRound(played); const satLast=p=>LR.length>0&&!LR.some(g=>inGame(g,p));
+  // what happened in the last two rounds weighs extra, so the same pair or the same matchup doesn't come straight back
+  const rounds=[]; played.forEach((g,i)=>{ const r=g.r!=null?g.r:'i'+i; if(!rounds.length||rounds[rounds.length-1].r!==r) rounds.push({r,g:[]}); rounds[rounds.length-1].g.push(g); });
+  const recent=rounds.slice(-2).flatMap(x=>x.g);
+  const mk=(a,b)=>[pairKey(...a),pairKey(...b)].sort().join('/'), match={}, rPartner={}, rMatch={};
+  played.forEach(g=>{ match[mk(g.a,g.b)]=(match[mk(g.a,g.b)]||0)+1; });
+  recent.forEach(g=>{ rPartner[pairKey(...g.a)]=1; rPartner[pairKey(...g.b)]=1; rMatch[mk(g.a,g.b)]=1; });
   const minGp=Math.min(...Object.values(gp));
   let best=null,bestCost=Infinity;
   for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++)for(let k=j+1;k<P.length;k++)for(let l=k+1;l<P.length;l++){
@@ -893,13 +899,24 @@ function nextGame(present, played){
       let cost=0; f.forEach(p=>cost+=(gp[p]-minGp)*10);
       P.filter(p=>!f.includes(p)).forEach(p=>{ if(satLast(p)) cost+=6; });
       cost+=((partner[pairKey(...a)]||0)+(partner[pairKey(...b)]||0))*4;
-      a.forEach(x=>b.forEach(y=>cost+=(opp[pairKey(x,y)]||0)));
+      cost+=((rPartner[pairKey(...a)]||0)+(rPartner[pairKey(...b)]||0))*8; // partnered in the last two rounds
+      a.forEach(x=>b.forEach(y=>cost+=(opp[pairKey(x,y)]||0)*1.5));
+      cost+=(match[mk(a,b)]||0)*12+(rMatch[mk(a,b)]||0)*12; // exact rematch, worse if recent
       cost+=Math.random()*0.5;
       if(cost<bestCost){bestCost=cost;best={a,b};}
     }
   }
-  if(played.length%2) best={a:best.b,b:best.a};
-  return best;
+  return orientServe(best, played);
+}
+// The server is a[1] (the ball rests with them on the court board). Give the serve to whoever in the game
+// has served first the fewest times tonight; ties go to fewer first serves this season, then a coin flip.
+function serveCounts(games){ const m={}; games.forEach(g=>{ const s=g.a[1]; m[s]=(m[s]||0)+1; }); return m; }
+function orientServe(g, played){
+  const tn=serveCounts(played), ss=serveCounts(allGames());
+  const sc={}; [...g.a,...g.b].forEach(p=>sc[p]=(tn[p]||0)*1000+(ss[p]||0)+Math.random()*0.5);
+  const s=[...g.a,...g.b].sort((x,y)=>sc[x]-sc[y])[0];
+  const team=g.a.includes(s)?g.a:g.b, other=team===g.a?g.b:g.a;
+  return {a:[team.find(p=>p!==s),s], b:other.slice()};
 }
 // Games played at the same time share a round number (r). Older games have none; each counts as its own round.
 function lastRound(played){ if(!played.length) return []; const L=played[played.length-1]; return L.r!=null? played.filter(g=>g.r===L.r) : [L]; }
@@ -2448,7 +2465,7 @@ let toastT; function toast(m,ms){ const t=$('#toast'); t.textContent=m; t.hidden
 // startup happens once the league loads (see live sync above)
 window.addEventListener('hashchange',()=>{ const h=location.hash.slice(1); if(['tonight','season','bracket','history'].includes(h)&&h!==state.tab) show(h,null); });
 
-const BUILD='9ed61dac';
+const BUILD='35ebecfb';
 let dismissedBuild=null;
 function showUpdate(on){ $('#updateBar').hidden=!on; $('#updateScrim').hidden=!on; }
 async function checkBuild(){ try{ const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'}); const j=await r.json(); if(j.build&&j.build!==BUILD&&j.build!==dismissedBuild){ latestBuild=j.build; showUpdate(true); } }catch(_){} }
