@@ -269,6 +269,7 @@ header.top .date{white-space:nowrap}
 #records .igname .amp{color:var(--mute);font-weight:400}
 .swing .ignum{font-size:var(--t-title)}
 .pips i.w{background:var(--ball)}.pips i.l{background:var(--bad)}.pips i.o{box-sizing:border-box;border:1.5px dashed var(--mute)}
+.pips.w i.nx,.pips.l i.nx{background:none;box-sizing:border-box;border:1.5px dashed var(--mute)}
 .prbar{display:flex;gap:2px;width:120px;height:9px}.prbar span{display:block;height:100%;border-radius:5px}.prbar .w{background:var(--ball)}.prbar .l{background:var(--bad)}
 .ignum.mute{color:var(--mute)}
 .swl .igsub{padding-right:8px}.swr .igsub{padding-left:8px}.swl .ignum{padding-right:8px}.swr .ignum{padding-left:8px}
@@ -1737,7 +1738,9 @@ function records(){
   // streaks: longest run of wins and of losses, and the run each player is on now
   const seq={}; games.forEach(x=>{ const d=diffs(x.g); for(const p in d) if(!gOf(x.g,p)) (seq[p]=seq[p]||[]).push({w:d[p]>0,i:x.i,date:x.date}); });
   const best={w:null,l:null}, cur={};
-  for(const p in seq){ let run=0,kind=null,start=null; seq[p].forEach(r=>{ if(r.w===kind) run++; else { kind=r.w; run=1; start=r; } const k=kind?'w':'l'; if(!best[k]||run>best[k].n) best[k]={p,n:run,from:start.date,to:r.date,i:r.i}; }); cur[p]={n:run,w:kind}; }
+  for(const p in seq){ let run=0,kind=null,start=null; seq[p].forEach((r,j)=>{ if(r.w===kind) run++; else { kind=r.w; run=1; start=r; } const k=kind?'w':'l'; if(!best[k]||run>best[k].n) best[k]={p,n:run,from:start.date,to:r.date,i:r.i,j}; }); cur[p]={n:run,w:kind}; }
+  // a record run is live while its last game is still that player's latest game; once broken, it ended on the day of the game that broke it
+  for(const k of ['w','l']){ const b=best[k]; if(!b) continue; const nx=seq[b.p][b.j+1]; b.live=!nx; b.ended=nx?nx.date:null; }
   R.winStreak=best.w; R.loseStreak=best.l; const hp=Object.keys(cur).filter(p=>cur[p].w).sort((a,b)=>cur[b].n-cur[a].n||a.localeCompare(b))[0]; R.hot=hp?{p:hp,n:cur[hp].n}:null;
   // nights: MVP count, best and worst single night
   const mv={}; let bn=null, wn=null; nights.forEach(({n,i})=>{ const t=tally(n.games); if(!Object.keys(t).length) return; if(!n.live){ const m=mvpOf(t); mv[m]=(mv[m]||0)+1; }
@@ -1781,13 +1784,14 @@ let recIO=null; let recFresh=false; // set when History is opened, so Records dr
 function renderRecords(){ const ae=document.activeElement; if(ae&&(ae.id==='h2A'||ae.id==='h2B')) return; // a picker is open: a live score waits for it rather than closing it
   const R=records(); const el=$('#records'); el.classList.remove('draw'); if(recFresh&&!calm()){ void el.offsetWidth; el.classList.add('draw'); } recFresh=false;
   if(!R){ el.innerHTML='<div class="stats"><div class="stat big"><div class="d">Records start after the first night is saved.</div></div></div>'; return; }
-  const pl=p=>`data-player="${encodeURIComponent(p)}"`, ni=i=>`data-night="${i}"`, span=(a,b)=>a===b?R.day(a):`${R.day(a)} to ${R.day(b)}`;
-  const pips=(n,c)=>`<span class="pips ${c}">${'<i></i>'.repeat(Math.min(n,12))}${n>12?`<b>+${n-12}</b>`:''}</span>`;
+  const pl=p=>`data-player="${encodeURIComponent(p)}"`, ni=i=>`data-night="${i}"`;
+  const pips=(n,c,live)=>`<span class="pips ${c}">${'<i></i>'.repeat(Math.min(n,12))}${live&&n<=12?'<i class="nx"></i>':''}${n>12?`<b>+${n-12}</b>`:''}</span>`;
+  const when=r=>r.live?'still going':`ended ${R.day(r.ended)}`; // a live record says so; a date alone read as a closed record
   const W=R.winStreak, L=R.loseStreak, hot=R.hot&&!(R.hot.p===W.p&&R.hot.n===W.n)?R.hot:null;
   const streaks=`<section class="ig hero"><p class="eyebrow">Streaks</p>
-    <button class="rec igrow" ${pl(W.p)}><span class="igmain"><span class="igname">${escH(W.p)}</span>${pips(W.n,'w')}<span class="igsub">Longest win streak · ${span(W.from,W.to)}</span></span><span class="ignum pos">W${W.n}</span></button>
+    <button class="rec igrow" ${pl(W.p)}><span class="igmain"><span class="igname">${escH(W.p)}</span>${pips(W.n,'w',W.live)}<span class="igsub">Longest win streak · ${when(W)}</span></span><span class="ignum pos">W${W.n}</span></button>
     ${hot?`<button class="rec igrow" ${pl(hot.p)}><span class="igmain"><span class="igname sm">${escH(hot.p)}</span>${pips(hot.n,'w sm')}<span class="igsub">Hot hand · still going</span></span><span class="ignum sm pos">W${hot.n}</span></button>`:''}
-    <button class="rec igrow" ${pl(L.p)}><span class="igmain"><span class="igname sm">${escH(L.p)}</span>${pips(L.n,'l sm')}<span class="igsub">Cold spell · ${span(L.from,L.to)}</span></span><span class="ignum sm neg">L${L.n}</span></button></section>`;
+    <button class="rec igrow" ${pl(L.p)}><span class="igmain"><span class="igname sm">${escH(L.p)}</span>${pips(L.n,'l sm')}<span class="igsub">Cold spell · ${when(L)}</span></span><span class="ignum sm neg">L${L.n}</span></button></section>`;
   const mx=R.mvpRace.length?R.mvpRace[0].n:1; // no night ended yet (first night in progress): no race to show
   const race=!R.mvpRace.length?'':`<section class="ig"><p class="eyebrow">Night MVPs</p>${R.mvpRace.map((m,k)=>`<button class="rec igrow" ${pl(m.p)}><span class="racename">${escH(m.p)}</span><span class="track"><span class="fill ${m.n===mx?'lead':''}" style="width:${Math.round(m.n/mx*100)}%"></span></span><span class="racen num">${m.n}</span></button>`).join('')}<p class="igsub">${R.nights} night${R.nights===1?'':'s'} played</p></section>`;
   const B=R.bestNight, Wn=R.worstNight, sw=Math.max(B.pm,-Wn.pm,1);
