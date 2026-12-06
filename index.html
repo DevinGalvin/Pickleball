@@ -1831,7 +1831,7 @@ function renderRecords(){ const ae=document.activeElement; if(ae&&(ae.id==='h2A'
   const pl=p=>`data-player="${encodeURIComponent(p)}"`, ni=i=>`data-night="${i}"`;
   const pips=(n,c,live)=>`<span class="pips ${c}">${'<i></i>'.repeat(Math.min(n,12))}${live&&n<=12?'<i class="nx"></i>':''}${n>12?`<b>+${n-12}</b>`:''}</span>`;
   const when=r=>r.live?'still going':`ended ${R.day(r.ended)}`; // a live record says so; a date alone read as a closed record
-  const W=R.winStreak, L=R.loseStreak, hot=R.hot&&!(R.hot.p===W.p&&R.hot.n===W.n)?R.hot:null;
+  const W=R.winStreak, L=R.loseStreak, hot=R.hot&&R.hot.n>=3&&!(R.hot.p===W.p&&R.hot.n===W.n)?R.hot:null; // a run of one or two isn't a hot hand
   const streaks=`<section class="ig hero"><p class="eyebrow">Streaks</p>
     <button class="rec igrow" ${pl(W.p)}><span class="igmain"><span class="igname">${escH(W.p)}</span>${pips(W.n,'w',W.live)}<span class="igsub">Longest win streak · ${when(W)}</span></span><span class="ignum pos">W${W.n}</span></button>
     ${hot?`<button class="rec igrow" ${pl(hot.p)}><span class="igmain"><span class="igname sm">${escH(hot.p)}</span>${pips(hot.n,'w sm')}<span class="igsub">Hot hand · still going</span></span><span class="ignum sm pos">W${hot.n}</span></button>`:''}
@@ -2487,7 +2487,7 @@ let toastT; function toast(m,ms){ const t=$('#toast'); t.textContent=m; t.hidden
 // startup happens once the league loads (see live sync above)
 window.addEventListener('hashchange',()=>{ const h=location.hash.slice(1); if(['tonight','season','bracket','history'].includes(h)&&h!==state.tab) show(h,null); });
 
-const BUILD='ed0c994b';
+const BUILD='921726f2';
 let dismissedBuild=null;
 function showUpdate(on){ $('#updateBar').hidden=!on; $('#updateScrim').hidden=!on; }
 async function checkBuild(){ try{ const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'}); const j=await r.json(); if(j.build&&j.build!==BUILD&&j.build!==dismissedBuild){ latestBuild=j.build; showUpdate(true); } }catch(_){} }
