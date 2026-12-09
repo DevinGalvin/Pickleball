@@ -1720,7 +1720,7 @@ function renderPlayer(){
   const ratingNote=Math.abs(rating-avg)<0.05?`Rating ${fmt(r1(rating))}`:`Rating ${fmt(r1(rating))} · nears your avg with more games`;
   $('#plStats').innerHTML=`
     <div class="stat big ${t.pm<0?'down':''}"><p class="eyebrow">Season</p><div class="v num">#${rank}<small style="font-size:16px;color:var(--mute);margin-left:6px">of ${rows.length}</small></div><div class="d num"><span class="${t.pm>0?'pos':t.pm<0?'neg':''}">${fmt(t.pm)} total</span> · ${fmt(r1(avg))} per game · ${t.w}–${t.l} · ${np} night${np===1?'':'s'}</div><div class="d num">${ratingNote}</div></div>
-    ${sw?`<div class="stat"><p class="eyebrow">Streak</p><div class="v num pos">W${streak}</div><div class="d">${streak} win${streak===1?'':'s'} in a row</div></div>`:`<div class="stat"><p class="eyebrow">Games</p><div class="v num">${t.gp}</div><div class="d">this season</div></div>`}
+    ${sw?`<div class="stat"><p class="eyebrow">Streak</p><div class="v num" style="color:var(--ball)">W${streak}</div><div class="d">${streak} win${streak===1?'':'s'} in a row</div></div>`:`<div class="stat"><p class="eyebrow">Games</p><div class="v num">${t.gp}</div><div class="d">this season</div></div>`}
     <div class="stat"><p class="eyebrow">Last ${last.length}</p><div class="v num">${lw}–${last.length-lw}</div><div class="form" aria-hidden="true">${last.map(w=>`<i class="${w?'w':''}"></i>`).join('')}</div></div>
     <div class="stat"><p class="eyebrow">Night MVP</p><div class="v num">${mvps}</div><div class="d">of ${done.length} night${done.length===1?'':'s'}</div></div>
     <div class="stat half" ${bestN<0?'style="grid-column:1/-1"':''}><p class="eyebrow">Win %</p><div class="v num">${Math.round(t.w/t.gp*100)}%</div></div>
@@ -1996,7 +1996,7 @@ function renderNight(){
   const mv=(F.moves||[]).filter(m=>t[m.p]&&m.was&&m.was!==m.now).sort((a,b)=>Math.abs(b.was-b.now)-Math.abs(a.was-a.now)||a.now-b.now).slice(0,3).sort((a,b)=>a.now-b.now);
   const movers=mv.length?`<section class="ig"><p class="eyebrow">Standings movers</p><div class="rb">${mv.map(m=>{ const d=m.was-m.now; return `<div class="rbrow">${d>0?ARROW.up:ARROW.down}<span class="nm pl">${escH(m.p)}</span><span class="mv ${d>0?'pos':'neg'}">${d>0?'Up':'Down'} ${Math.abs(d)}</span><span class="pm num">${ord(m.now)}</span></div>`; }).join('')}</div></section>`:'';
   const SK=nightStreaks(state.night);
-  const streaks=SK.snapped.length||SK.alive.length?`<section class="ig"><p class="eyebrow">Win streaks</p><div class="rb">${SK.alive.map(x=>`<div class="rbrow"><span class="nm pl">${escH(x.p)}</span><span class="mv pos">Still going</span><span class="pm num">W${x.n}</span></div>`).join('')}${SK.snapped.map(x=>`<div class="rbrow"><span class="nm pl">${escH(x.p)}</span><span class="mv" style="color:var(--mute);white-space:normal;text-align:right">Ended by ${escH(x.by)}</span><span class="pm num" style="color:var(--mute)">W${x.n}</span></div>`).join('')}</div></section>`:'';
+  const streaks=SK.snapped.length||SK.alive.length?`<section class="ig"><p class="eyebrow">Win streaks</p><div class="rb">${SK.alive.map(x=>`<div class="rbrow"><span class="nm pl">${escH(x.p)}</span><span class="mv" style="color:var(--ball)">Still going</span><span class="pm num">W${x.n}</span></div>`).join('')}${SK.snapped.map(x=>`<div class="rbrow"><span class="nm pl">${escH(x.p)}</span><span class="mv" style="color:var(--mute);white-space:normal;text-align:right">Ended by ${escH(x.by)}</span><span class="pm num" style="color:var(--mute)">W${x.n}</span></div>`).join('')}</div></section>`:'';
   $('#recap').innerHTML=heroHtml('Night MVP',escH(mvp),`Won ${t[mvp].w} of ${t[mvp].gp} games`,t[mvp].pm,'on the night')+board+games
     +(bp&&bp[1].n>=3?`<section class="ig"><p class="eyebrow">Best pair</p><div class="igrow"><span class="igmain"><span class="igname pn">${escH(bp[0])}</span><span class="igsub">${bp[1].n} games together</span></span><span class="ignum sm num ${pmCls(bp[1].pm)}">${fmt(bp[1].pm)}</span></div></section>`:'')
     +(beat?`<section class="ig"><p class="eyebrow">Beat the spread</p><div class="igrow"><span class="igmain"><span class="igname pn">${escH(beat.team)}</span><span class="igsub num">${escH(lineText(beat.g))} · final ${beat.g.sa}–${beat.g.sb}</span></span><span class="ignum sm num pos">+${beat.by}</span></div></section>`:'')
@@ -2492,8 +2492,25 @@ $('#pinGo').onclick=tryPin; $('#pinInput').addEventListener('keydown',e=>{ if(e.
 let toastT; function toast(m,ms){ const t=$('#toast'); t.textContent=m; t.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>t.hidden=true,ms||1800); }
 // startup happens once the league loads (see live sync above)
 window.addEventListener('hashchange',()=>{ const h=location.hash.slice(1); if(['tonight','season','bracket','history'].includes(h)&&h!==state.tab) show(h,null); });
+// iOS home-screen apps can get stuck short: once the keyboard has been up, the page height can stay a status bar short until the
+// app is force-quit, which leaves a dead band under the tab bar. Hiding and re-showing the shell in one go makes WebKit measure
+// again. Home-screen installs only. Only runs when the page is shorter than it should be (the full screen in a portrait home-screen install, otherwise the
+// tallest it has been), never while typing, and gives up after two tries that change nothing.
+(()=>{ const app=document.querySelector('.app'); if(!app||!(navigator.standalone||window.matchMedia('(display-mode:standalone)').matches)) return; let tall=window.innerHeight, misses=0, t=0;
+  const typing=()=>{ const a=document.activeElement; return !!a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
+  const want=()=>navigator.standalone&&window.matchMedia('(orientation:portrait)').matches?screen.height:tall;
+  const heal=()=>{ if(typing()||misses>=2) return; const before=window.innerHeight; if(want()-before<=4) return;
+    const m=app.querySelector('main'), y=m?m.scrollTop:0; app.style.display='none'; void app.offsetHeight; app.style.display=''; if(m) m.scrollTop=y;
+    requestAnimationFrame(()=>{ if(window.innerHeight-before>4) misses=0; else misses++; }); };
+  const soon=ms=>{ clearTimeout(t); t=setTimeout(heal,ms); };
+  window.addEventListener('resize',()=>{ if(!typing()&&window.innerHeight>tall) tall=window.innerHeight; });
+  window.addEventListener('orientationchange',()=>{ tall=0; setTimeout(()=>{ tall=window.innerHeight; },500); });
+  document.addEventListener('focusout',()=>soon(300));
+  document.addEventListener('visibilitychange',()=>{ if(!document.hidden) soon(400); });
+  soon(1200);
+})();
 
-const BUILD='d68e8f29';
+const BUILD='9f9b66b3';
 let dismissedBuild=null;
 function showUpdate(on){ $('#updateBar').hidden=!on; $('#updateScrim').hidden=!on; }
 async function checkBuild(){ try{ const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'}); const j=await r.json(); if(j.build&&j.build!==BUILD&&j.build!==dismissedBuild){ latestBuild=j.build; showUpdate(true); } }catch(_){} }

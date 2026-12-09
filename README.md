@@ -27,6 +27,16 @@ The heavy display face (Barlow Condensed 800) comes in four sizes, set as variab
 - At most one hero-size number per screen.
 - Exception: scoring on Game Night (names on the court, the score sheet and its pad, the result stamp) is sized to be read at arm's length, and the header logo is the logo.
 
+## Color and captions
+
+- Lime is the app's highlight: records, streaks, the leader's bar, the tab you are on. Mint and red are for +/− only. A card never mixes lime and mint.
+- Sentence captions under a name or number use `--sub` at 14px (13px inside the check-in tiles and the matchup bar). `--mute` is for small caps labels.
+- Bar cards share one name column and one number column, so their bars start and end on the same lines.
+
+## Screen height on iPhone
+
+A home-screen install can get stuck a status bar short after the keyboard has been up, which leaves a dead band under the tab bar until the app is force-quit. The last block of the script hides and re-shows the shell in one go so WebKit measures again. It only runs in a home-screen install, only when the page is shorter than the screen, never while typing, and gives up after two tries that change nothing.
+
 ## Check-in order
 
 The roster shows "In" on top and "Not yet" below, each alphabetical. Tapping a name moves it to its group right away: the tile lifts and flies to its spot, the others slide to make room, and it lands with a lime ring (no animation with Reduce Motion on). Changes from another phone animate the same way. Two people tapping at the same moment is rare enough that instant feedback wins over keeping tiles still.
