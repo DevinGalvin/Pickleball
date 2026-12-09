@@ -2282,26 +2282,26 @@ function admin(){ return true; } function becomeOrganizer(){} function stopOrgan
 let toastT; function toast(m,ms){ const t=$('#toast'); t.textContent=m; t.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>t.hidden=true,ms||1800); }
 const h=(location.hash||'#tonight').slice(1); show(['tonight','season','bracket','history'].includes(h)?h:'tonight', null);
 window.addEventListener('hashchange',()=>{ const h=location.hash.slice(1); if(['tonight','season','bracket','history'].includes(h)&&h!==state.tab) show(h,null); });
-// iOS home-screen apps can come up short: the page ends a status bar above the bottom of the screen (after the keyboard has been
-// up, and on some iOS versions from launch), which leaves a dead band under the tab bar. Two repairs, home-screen installs in
-// portrait only, never while typing:
-//   1. hide and re-show the shell in one go, which makes WebKit measure again (clears the keyboard case);
-//   2. if the page is still short, size the shell to the screen itself (--app-h) instead of to the short page.
-// Press and hold the logo for the numbers behind this (screen, page, safe areas, which repair is on).
-const fit=(()=>{ const app=document.querySelector('.app'), root=document.documentElement, st={alone:!!(navigator.standalone||window.matchMedia('(display-mode:standalone)').matches),flips:0,stretch:0};
-  if(!app||!st.alone) return st; let t=0;
+// iPhone home-screen installs can report a page a status bar shorter than the screen (from launch, after the keyboard, or on the
+// way back from another app), which leaves a dead band under the tab bar. The reported height comes and goes, so it isn't trusted:
+// in an iPhone home-screen install in portrait the shell is always sized to the screen itself (--app-h), and the page is put back
+// at the top whenever the app comes back, in case iOS nudged it. iPhone only (navigator.standalone): on Android the screen is
+// taller than the page on purpose. Press and hold the logo for the numbers behind this.
+const fit=(()=>{ const root=document.documentElement, st={alone:navigator.standalone===true,stretch:0,seen:0};
+  if(!st.alone) return st;
   const typing=()=>{ const a=document.activeElement; return !!a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
-  const gap=()=>window.matchMedia('(orientation:portrait)').matches?screen.height-window.innerHeight:0;
-  const stretch=()=>{ const g=gap(); if(g>4&&g<=120){ if(st.stretch!==screen.height){ st.stretch=screen.height; root.style.setProperty('--app-h',screen.height+'px'); } } else if(st.stretch){ st.stretch=0; root.style.removeProperty('--app-h'); } };
-  const check=()=>{ if(typing()) return; const g=gap(); if(g>4&&g<=120&&st.flips<2&&!st.stretch){ st.flips++; const m=app.querySelector('main'), y=m?m.scrollTop:0; app.style.display='none'; void app.offsetHeight; app.style.display=''; if(m) m.scrollTop=y; requestAnimationFrame(stretch); } else stretch(); };
-  const soon=ms=>{ clearTimeout(t); t=setTimeout(check,ms); };
-  window.addEventListener('resize',()=>soon(250)); window.addEventListener('orientationchange',()=>soon(500));
-  document.addEventListener('focusout',()=>soon(300)); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) soon(400); });
-  soon(600); return st; })();
+  const check=()=>{ const port=window.matchMedia('(orientation:portrait)').matches; if(port) st.seen=Math.max(st.seen,screen.height-window.innerHeight);
+    if(port){ if(st.stretch!==screen.height){ st.stretch=screen.height; root.style.setProperty('--app-h',screen.height+'px'); } } else if(st.stretch){ st.stretch=0; root.style.removeProperty('--app-h'); }
+    if(!typing()){ if(window.scrollY) window.scrollTo(0,0); if(root.scrollTop) root.scrollTop=0; if(document.body.scrollTop) document.body.scrollTop=0; } };
+  const burst=()=>{ check(); [120,400,1000,2000].forEach(ms=>setTimeout(check,ms)); };
+  window.addEventListener('resize',burst); window.addEventListener('orientationchange',burst); window.addEventListener('pageshow',burst); window.addEventListener('focus',burst);
+  document.addEventListener('focusout',()=>setTimeout(check,300)); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) burst(); });
+  if(window.visualViewport) window.visualViewport.addEventListener('resize',()=>setTimeout(check,100));
+  burst(); return st; })();
 (()=>{ const logo=document.querySelector('header.top h1'); if(!logo) return; let t=0;
   const probe=css=>{ const d=document.createElement('div'); d.style.cssText='position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;'+css; document.body.appendChild(d); const r=d.getBoundingClientRect(), c=getComputedStyle(d), o={h:Math.round(r.height),pt:c.paddingTop,pb:c.paddingBottom}; d.remove(); return o; };
   const showFit=()=>{ const sa=probe('padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)'), vv=window.visualViewport, a=document.querySelector('.app').getBoundingClientRect(), n=document.querySelector('nav.tabs').getBoundingClientRect();
-    const lines=['build '+(typeof BUILD!=='undefined'?BUILD:'source'),'home-screen app: '+(fit.alone?'yes':'no'),'screen '+screen.width+' x '+screen.height,'page '+window.innerWidth+' x '+window.innerHeight,'html '+document.documentElement.clientHeight+' · visual '+(vv?Math.round(vv.height)+' @'+Math.round(vv.offsetTop):'n/a'),'100dvh '+probe('height:100dvh').h+' · 100vh '+probe('height:100vh').h+' · 100% '+probe('height:100%').h,'safe top '+sa.pt+' · bottom '+sa.pb,'shell '+Math.round(a.top)+' to '+Math.round(a.bottom)+' · tabs '+Math.round(n.top)+' to '+Math.round(n.bottom),'repair: re-measure x'+fit.flips+' · fit to screen '+(fit.stretch?fit.stretch:'off')];
+    const lines=['build '+(typeof BUILD!=='undefined'?BUILD:'source'),'home-screen app: '+(fit.alone?'yes':'no'),'screen '+screen.width+' x '+screen.height,'page '+window.innerWidth+' x '+window.innerHeight,'html '+document.documentElement.clientHeight+' · visual '+(vv?Math.round(vv.height)+' @'+Math.round(vv.offsetTop):'n/a'),'100dvh '+probe('height:100dvh').h+' · 100vh '+probe('height:100vh').h+' · 100% '+probe('height:100%').h,'safe top '+sa.pt+' · bottom '+sa.pb,'shell '+Math.round(a.top)+' to '+Math.round(a.bottom)+' · tabs '+Math.round(n.top)+' to '+Math.round(n.bottom),'scroll '+Math.round(window.scrollY)+' / '+Math.round(document.documentElement.scrollTop)+' / '+Math.round(document.body.scrollTop),'fit to screen '+(fit.stretch?fit.stretch:'off')+' · biggest gap seen '+(fit.seen||0)];
     let b=document.getElementById('fitInfo'); if(!b){ b=document.createElement('button'); b.id='fitInfo'; b.onclick=()=>b.remove(); document.body.appendChild(b); } b.textContent=lines.join('\n'); };
   const start=()=>{ clearTimeout(t); t=setTimeout(showFit,900); }, stop=()=>clearTimeout(t);
   logo.addEventListener('touchstart',start,{passive:true}); logo.addEventListener('touchend',stop); logo.addEventListener('touchmove',stop,{passive:true}); logo.addEventListener('touchcancel',stop);
