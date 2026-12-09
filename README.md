@@ -35,7 +35,12 @@ The heavy display face (Barlow Condensed 800) comes in four sizes, set as variab
 
 ## Screen height on iPhone
 
-A home-screen install can get stuck a status bar short after the keyboard has been up, which leaves a dead band under the tab bar until the app is force-quit. The last block of the script hides and re-shows the shell in one go so WebKit measures again. It only runs in a home-screen install, only when the page is shorter than the screen, never while typing, and gives up after two tries that change nothing.
+A home-screen install can come up a status bar short (after the keyboard has been up, and on some iOS versions from launch), which leaves a dead band under the tab bar. The last blocks of the script repair it, in a home-screen install in portrait only and never while typing:
+
+1. Hide and re-show the shell in one go so WebKit measures again.
+2. If the page is still shorter than the screen, size the shell to the screen (`--app-h`) instead of to the page.
+
+Press and hold the PICKLE logo for a readout of the numbers behind this (build, screen, page, safe areas, which repair is on). Tap it to close.
 
 ## Check-in order
 

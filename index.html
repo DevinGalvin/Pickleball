@@ -43,7 +43,7 @@
   --display:"Barlow Condensed",system-ui,sans-serif; --body:"Barlow",system-ui,sans-serif;
   color-scheme:dark;
 }
-html,body{height:100%;overflow:hidden}
+html,body{height:100%;height:var(--app-h,100%);overflow:hidden}
 body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);font-size:16px;line-height:1.35;
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0}
 *{box-sizing:border-box}
@@ -51,9 +51,12 @@ button,input{font:inherit;color:inherit}
 button{background:none;border:0;cursor:pointer;padding:0}
 button:focus-visible,input:focus-visible{outline:2px solid var(--ball);outline-offset:2px}
 /* App shell: fixed to the screen, only <main> scrolls. The tab bar is a normal flex child, so it sits on the true bottom edge in a home-screen install (fixed-bottom bars float up there). */
-.app{max-width:430px;margin:0 auto;height:100%;height:100dvh;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
+.app{max-width:430px;margin:0 auto;height:100%;height:var(--app-h,100dvh);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
 header.top{display:flex;align-items:center;justify-content:space-between;padding:14px 4px 10px}
-header.top h1{display:flex;align-items:center;gap:9px;font-family:var(--display);font-weight:800;font-size:26px;letter-spacing:.5px;margin:0;text-transform:uppercase}
+/* when the shell is fitted to the screen (--app-h, see the end of the script), sheets reach the same bottom edge */
+:root[style*="--app-h"] .sheet{bottom:auto;height:var(--app-h)}
+#fitInfo{position:fixed;z-index:90;left:16px;right:16px;top:calc(60px + env(safe-area-inset-top,0px));padding:14px;border-radius:14px;background:var(--fg);color:var(--bg);font:500 14px/1.5 ui-monospace,Menlo,monospace;text-align:left;white-space:pre-wrap;box-shadow:0 8px 24px rgba(0,0,0,.55)}
+header.top h1{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;display:flex;align-items:center;gap:9px;font-family:var(--display);font-weight:800;font-size:26px;letter-spacing:.5px;margin:0;text-transform:uppercase}
 header.top h1 .ball{width:28px;height:28px;flex:none}
 header.top .date{color:var(--mute);font-size:13px;text-transform:uppercase;letter-spacing:1px;font-weight:600}
 header.top .hdr-right{display:flex;align-items:center;gap:8px;margin-left:auto}
@@ -2492,25 +2495,33 @@ $('#pinGo').onclick=tryPin; $('#pinInput').addEventListener('keydown',e=>{ if(e.
 let toastT; function toast(m,ms){ const t=$('#toast'); t.textContent=m; t.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>t.hidden=true,ms||1800); }
 // startup happens once the league loads (see live sync above)
 window.addEventListener('hashchange',()=>{ const h=location.hash.slice(1); if(['tonight','season','bracket','history'].includes(h)&&h!==state.tab) show(h,null); });
-// iOS home-screen apps can get stuck short: once the keyboard has been up, the page height can stay a status bar short until the
-// app is force-quit, which leaves a dead band under the tab bar. Hiding and re-showing the shell in one go makes WebKit measure
-// again. Home-screen installs only. Only runs when the page is shorter than it should be (the full screen in a portrait home-screen install, otherwise the
-// tallest it has been), never while typing, and gives up after two tries that change nothing.
-(()=>{ const app=document.querySelector('.app'); if(!app||!(navigator.standalone||window.matchMedia('(display-mode:standalone)').matches)) return; let tall=window.innerHeight, misses=0, t=0;
+// iOS home-screen apps can come up short: the page ends a status bar above the bottom of the screen (after the keyboard has been
+// up, and on some iOS versions from launch), which leaves a dead band under the tab bar. Two repairs, home-screen installs in
+// portrait only, never while typing:
+//   1. hide and re-show the shell in one go, which makes WebKit measure again (clears the keyboard case);
+//   2. if the page is still short, size the shell to the screen itself (--app-h) instead of to the short page.
+// Press and hold the logo for the numbers behind this (screen, page, safe areas, which repair is on).
+const fit=(()=>{ const app=document.querySelector('.app'), root=document.documentElement, st={alone:!!(navigator.standalone||window.matchMedia('(display-mode:standalone)').matches),flips:0,stretch:0};
+  if(!app||!st.alone) return st; let t=0;
   const typing=()=>{ const a=document.activeElement; return !!a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
-  const want=()=>navigator.standalone&&window.matchMedia('(orientation:portrait)').matches?screen.height:tall;
-  const heal=()=>{ if(typing()||misses>=2) return; const before=window.innerHeight; if(want()-before<=4) return;
-    const m=app.querySelector('main'), y=m?m.scrollTop:0; app.style.display='none'; void app.offsetHeight; app.style.display=''; if(m) m.scrollTop=y;
-    requestAnimationFrame(()=>{ if(window.innerHeight-before>4) misses=0; else misses++; }); };
-  const soon=ms=>{ clearTimeout(t); t=setTimeout(heal,ms); };
-  window.addEventListener('resize',()=>{ if(!typing()&&window.innerHeight>tall) tall=window.innerHeight; });
-  window.addEventListener('orientationchange',()=>{ tall=0; setTimeout(()=>{ tall=window.innerHeight; },500); });
-  document.addEventListener('focusout',()=>soon(300));
-  document.addEventListener('visibilitychange',()=>{ if(!document.hidden) soon(400); });
-  soon(1200);
+  const gap=()=>window.matchMedia('(orientation:portrait)').matches?screen.height-window.innerHeight:0;
+  const stretch=()=>{ const g=gap(); if(g>4&&g<=120){ if(st.stretch!==screen.height){ st.stretch=screen.height; root.style.setProperty('--app-h',screen.height+'px'); } } else if(st.stretch){ st.stretch=0; root.style.removeProperty('--app-h'); } };
+  const check=()=>{ if(typing()) return; const g=gap(); if(g>4&&g<=120&&st.flips<2&&!st.stretch){ st.flips++; const m=app.querySelector('main'), y=m?m.scrollTop:0; app.style.display='none'; void app.offsetHeight; app.style.display=''; if(m) m.scrollTop=y; requestAnimationFrame(stretch); } else stretch(); };
+  const soon=ms=>{ clearTimeout(t); t=setTimeout(check,ms); };
+  window.addEventListener('resize',()=>soon(250)); window.addEventListener('orientationchange',()=>soon(500));
+  document.addEventListener('focusout',()=>soon(300)); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) soon(400); });
+  soon(600); return st; })();
+(()=>{ const logo=document.querySelector('header.top h1'); if(!logo) return; let t=0;
+  const probe=css=>{ const d=document.createElement('div'); d.style.cssText='position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;'+css; document.body.appendChild(d); const r=d.getBoundingClientRect(), c=getComputedStyle(d), o={h:Math.round(r.height),pt:c.paddingTop,pb:c.paddingBottom}; d.remove(); return o; };
+  const showFit=()=>{ const sa=probe('padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)'), vv=window.visualViewport, a=document.querySelector('.app').getBoundingClientRect(), n=document.querySelector('nav.tabs').getBoundingClientRect();
+    const lines=['build '+(typeof BUILD!=='undefined'?BUILD:'source'),'home-screen app: '+(fit.alone?'yes':'no'),'screen '+screen.width+' x '+screen.height,'page '+window.innerWidth+' x '+window.innerHeight,'html '+document.documentElement.clientHeight+' · visual '+(vv?Math.round(vv.height)+' @'+Math.round(vv.offsetTop):'n/a'),'100dvh '+probe('height:100dvh').h+' · 100vh '+probe('height:100vh').h+' · 100% '+probe('height:100%').h,'safe top '+sa.pt+' · bottom '+sa.pb,'shell '+Math.round(a.top)+' to '+Math.round(a.bottom)+' · tabs '+Math.round(n.top)+' to '+Math.round(n.bottom),'repair: re-measure x'+fit.flips+' · fit to screen '+(fit.stretch?fit.stretch:'off')];
+    let b=document.getElementById('fitInfo'); if(!b){ b=document.createElement('button'); b.id='fitInfo'; b.onclick=()=>b.remove(); document.body.appendChild(b); } b.textContent=lines.join('\n'); };
+  const start=()=>{ clearTimeout(t); t=setTimeout(showFit,900); }, stop=()=>clearTimeout(t);
+  logo.addEventListener('touchstart',start,{passive:true}); logo.addEventListener('touchend',stop); logo.addEventListener('touchmove',stop,{passive:true}); logo.addEventListener('touchcancel',stop);
+  logo.addEventListener('mousedown',start); logo.addEventListener('mouseup',stop); logo.addEventListener('mouseleave',stop);
 })();
 
-const BUILD='9f9b66b3';
+const BUILD='1d73617a';
 let dismissedBuild=null;
 function showUpdate(on){ $('#updateBar').hidden=!on; $('#updateScrim').hidden=!on; }
 async function checkBuild(){ try{ const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'}); const j=await r.json(); if(j.build&&j.build!==BUILD&&j.build!==dismissedBuild){ latestBuild=j.build; showUpdate(true); } }catch(_){} }
