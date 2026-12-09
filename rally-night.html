@@ -240,6 +240,7 @@ header.top .date{white-space:nowrap}
 .fill{display:block;height:100%;border-radius:7px;background:var(--mute)}.fill.lead{background:var(--ball)}
 .racen{width:18px;flex:none;text-align:right;font-family:var(--display);font-weight:800;font-size:var(--t-num)}
 .racen.wide{width:40px}
+.racename.tn{display:flex;flex-direction:column;gap:2px}.racename.tn span{overflow:hidden;text-overflow:ellipsis}.racename.tn small{font-size:13px;font-weight:400;color:var(--mute)}
 .swing{display:flex;align-items:stretch}
 .swl,.swr{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:6px}
 .swl{align-items:flex-end;text-align:right}.swr{align-items:flex-start}
@@ -1744,11 +1745,11 @@ function records(){
   for(const k of ['w','l']){ const b=best[k]; if(!b) continue; const nx=seq[b.p][b.j+1]; b.live=!nx; b.ended=nx?nx.date:null; }
   R.winStreak=best.w; R.loseStreak=best.l; const hp=Object.keys(cur).filter(p=>cur[p].w).sort((a,b)=>cur[b].n-cur[a].n||a.localeCompare(b))[0]; R.hot=hp?{p:hp,n:cur[hp].n}:null;
   // nights: MVP count, best and worst single night
-  const mv={}, pb={}; let bn=null, wn=null; nights.forEach(({n,i})=>{ const t=tally(n.games); if(!Object.keys(t).length) return; if(!n.live){ const m=mvpOf(t); mv[m]=(mv[m]||0)+1; }
-    for(const p in t){ if(gOf(n.games.find(g=>inGame(g,p)),p)) continue; if(!pb[p]||t[p].pm>pb[p].pm) pb[p]={p,pm:t[p].pm,date:n.date,i}; if(!bn||t[p].pm>bn.pm) bn={p,pm:t[p].pm,date:n.date,i}; if(!wn||t[p].pm<wn.pm) wn={p,pm:t[p].pm,date:n.date,i}; } });
+  const mv={}, tn=[]; let bn=null, wn=null; nights.forEach(({n,i})=>{ const t=tally(n.games); if(!Object.keys(t).length) return; if(!n.live){ const m=mvpOf(t); mv[m]=(mv[m]||0)+1; }
+    for(const p in t){ if(gOf(n.games.find(g=>inGame(g,p)),p)) continue; tn.push({p,pm:t[p].pm,date:n.date,i}); if(!bn||t[p].pm>bn.pm) bn={p,pm:t[p].pm,date:n.date,i}; if(!wn||t[p].pm<wn.pm) wn={p,pm:t[p].pm,date:n.date,i}; } });
   const mp=top(mv,v=>v); R.mvp=mp?{p:mp,n:mv[mp]}:null; R.mvpRace=Object.keys(mv).sort((a,b)=>mv[b]-mv[a]||a.localeCompare(b)).slice(0,4).map(p=>({p,n:mv[p]})); R.bestNight=bn; R.worstNight=wn;
-  // top nights: each player's own best night, best five, plus nights only. One row per man so the board isn't the same two names.
-  R.topNights=Object.values(pb).filter(x=>x.pm>0).sort((a,b)=>b.pm-a.pm||a.i-b.i||a.p.localeCompare(b.p)).slice(0,5);
+  // top nights: the five biggest single nights by anyone, plus nights only. The same man can be on it more than once.
+  R.topNights=tn.filter(x=>x.pm>0).sort((a,b)=>b.pm-a.pm||a.i-b.i||a.p.localeCompare(b.p)).slice(0,5);
   // pairs with a real sample
   const pr={}; games.forEach(x=>{ [[x.g.a,x.g.sa-x.g.sb],[x.g.b,x.g.sb-x.g.sa]].forEach(([t,d])=>{ if(t.some(p=>gOf(x.g,p))) return; const k=t.slice().sort().join(' & '); pr[k]=pr[k]||{pm:0,n:0,w:0}; pr[k].pm+=d; pr[k].n++; if(d>0) pr[k].w++; }); });
   // best and worst record together (3+ games); ties go to the better +/- per game, then the pair with more games
@@ -1798,7 +1799,7 @@ function renderRecords(){ const ae=document.activeElement; if(ae&&(ae.id==='h2A'
   const race=!R.mvpRace.length?'':`<section class="ig"><p class="eyebrow">Night MVPs</p>${R.mvpRace.map((m,k)=>`<button class="rec igrow" ${pl(m.p)}><span class="racename">${escH(m.p)}</span><span class="track"><span class="fill ${m.n===mx?'lead':''}" style="width:${Math.round(m.n/mx*100)}%"></span></span><span class="racen num">${m.n}</span></button>`).join('')}<p class="igsub">${R.nights} night${R.nights===1?'':'s'} played</p></section>`;
   // Top nights replaced "Best and worst night": Records only names people for good things now
   const TN=R.topNights, tmx=TN.length?TN[0].pm:1;
-  const swing=!TN.length?'':`<section class="ig"><p class="eyebrow">Top nights</p>${TN.map((x,k)=>`<button class="rec igrow" ${ni(x.i)}><span class="racename">${escH(x.p)}</span><span class="track"><span class="fill ${k===0?'lead':''}" style="width:${Math.round(x.pm/tmx*100)}%"></span></span><span class="racen wide num">${fmt(x.pm)}</span></button>`).join('')}<p class="igsub">Each player's best night. Tap one to see it.</p></section>`;
+  const swing=!TN.length?'':`<section class="ig"><p class="eyebrow">Top nights</p>${TN.map((x,k)=>`<button class="rec igrow" ${ni(x.i)}><span class="racename tn"><span>${escH(x.p)}</span><small>${R.day(x.date)}</small></span><span class="track"><span class="fill ${k===0?'lead':''}" style="width:${Math.round(x.pm/tmx*100)}%"></span></span><span class="racen wide num">${fmt(x.pm)}</span></button>`).join('')}<p class="igsub">The five biggest nights so far. Tap one to see it.</p></section>`;
   // the two single-game records count the points out as balls: a blowout is 11 lime balls next to 1 gray one, and a
   // game that went past 10-10 circles every point after the tie, so you can see the overtime
   const BALL='<circle cx="10" cy="10" r="9"/><g fill="rgba(0,0,0,.35)"><circle cx="6" cy="7" r="1.4"/><circle cx="11" cy="5" r="1.4"/><circle cx="14" cy="10" r="1.4"/><circle cx="8" cy="12" r="1.4"/><circle cx="12" cy="15" r="1.4"/></g>';
