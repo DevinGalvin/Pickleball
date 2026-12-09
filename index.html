@@ -263,6 +263,7 @@ header.top .date{white-space:nowrap}
 .track{flex:1;height:14px;border-radius:7px;background:var(--panel-2);overflow:hidden}
 .fill{display:block;height:100%;border-radius:7px;background:var(--mute)}.fill.lead{background:var(--ball)}
 .racen{width:18px;flex:none;text-align:right;font-family:var(--display);font-weight:800;font-size:var(--t-num)}
+.racen.wide{width:40px}
 .swing{display:flex;align-items:stretch}
 .swl,.swr{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:6px}
 .swl{align-items:flex-end;text-align:right}.swr{align-items:flex-start}
@@ -1716,7 +1717,7 @@ function renderPlayer(){
   const ratingNote=Math.abs(rating-avg)<0.05?`Rating ${fmt(r1(rating))}`:`Rating ${fmt(r1(rating))} · nears your avg with more games`;
   $('#plStats').innerHTML=`
     <div class="stat big ${t.pm<0?'down':''}"><p class="eyebrow">Season</p><div class="v num">#${rank}<small style="font-size:16px;color:var(--mute);margin-left:6px">of ${rows.length}</small></div><div class="d num"><span class="${t.pm>0?'pos':t.pm<0?'neg':''}">${fmt(t.pm)} total</span> · ${fmt(r1(avg))} per game · ${t.w}–${t.l} · ${np} night${np===1?'':'s'}</div><div class="d num">${ratingNote}</div></div>
-    <div class="stat"><p class="eyebrow">Streak</p><div class="v num ${sw?'pos':'neg'}">${sw?'W':'L'}${streak}</div><div class="d">${streak} ${sw?'win':'loss'}${streak===1?'':sw?'s':'es'} in a row</div></div>
+    ${sw?`<div class="stat"><p class="eyebrow">Streak</p><div class="v num pos">W${streak}</div><div class="d">${streak} win${streak===1?'':'s'} in a row</div></div>`:`<div class="stat"><p class="eyebrow">Games</p><div class="v num">${t.gp}</div><div class="d">this season</div></div>`}
     <div class="stat"><p class="eyebrow">Last ${last.length}</p><div class="v num">${lw}–${last.length-lw}</div><div class="form" aria-hidden="true">${last.map(w=>`<i class="${w?'w':''}"></i>`).join('')}</div></div>
     <div class="stat"><p class="eyebrow">Night MVP</p><div class="v num">${mvps}</div><div class="d">of ${done.length} night${done.length===1?'':'s'}</div></div>
     <div class="stat half"><p class="eyebrow">Win %</p><div class="v num">${Math.round(t.w/t.gp*100)}%</div></div>
@@ -1787,9 +1788,11 @@ function records(){
   for(const k of ['w','l']){ const b=best[k]; if(!b) continue; const nx=seq[b.p][b.j+1]; b.live=!nx; b.ended=nx?nx.date:null; }
   R.winStreak=best.w; R.loseStreak=best.l; const hp=Object.keys(cur).filter(p=>cur[p].w).sort((a,b)=>cur[b].n-cur[a].n||a.localeCompare(b))[0]; R.hot=hp?{p:hp,n:cur[hp].n}:null;
   // nights: MVP count, best and worst single night
-  const mv={}; let bn=null, wn=null; nights.forEach(({n,i})=>{ const t=tally(n.games); if(!Object.keys(t).length) return; if(!n.live){ const m=mvpOf(t); mv[m]=(mv[m]||0)+1; }
-    for(const p in t){ if(!bn||t[p].pm>bn.pm) bn={p,pm:t[p].pm,date:n.date,i}; if(!wn||t[p].pm<wn.pm) wn={p,pm:t[p].pm,date:n.date,i}; } });
+  const mv={}, pb={}; let bn=null, wn=null; nights.forEach(({n,i})=>{ const t=tally(n.games); if(!Object.keys(t).length) return; if(!n.live){ const m=mvpOf(t); mv[m]=(mv[m]||0)+1; }
+    for(const p in t){ if(gOf(n.games.find(g=>inGame(g,p)),p)) continue; if(!pb[p]||t[p].pm>pb[p].pm) pb[p]={p,pm:t[p].pm,date:n.date,i}; if(!bn||t[p].pm>bn.pm) bn={p,pm:t[p].pm,date:n.date,i}; if(!wn||t[p].pm<wn.pm) wn={p,pm:t[p].pm,date:n.date,i}; } });
   const mp=top(mv,v=>v); R.mvp=mp?{p:mp,n:mv[mp]}:null; R.mvpRace=Object.keys(mv).sort((a,b)=>mv[b]-mv[a]||a.localeCompare(b)).slice(0,4).map(p=>({p,n:mv[p]})); R.bestNight=bn; R.worstNight=wn;
+  // top nights: each player's own best night, best five, plus nights only. One row per man so the board isn't the same two names.
+  R.topNights=Object.values(pb).filter(x=>x.pm>0).sort((a,b)=>b.pm-a.pm||a.i-b.i||a.p.localeCompare(b.p)).slice(0,5);
   // pairs with a real sample
   const pr={}; games.forEach(x=>{ [[x.g.a,x.g.sa-x.g.sb],[x.g.b,x.g.sb-x.g.sa]].forEach(([t,d])=>{ if(t.some(p=>gOf(x.g,p))) return; const k=t.slice().sort().join(' & '); pr[k]=pr[k]||{pm:0,n:0,w:0}; pr[k].pm+=d; pr[k].n++; if(d>0) pr[k].w++; }); });
   // best and worst record together (3+ games); ties go to the better +/- per game, then the pair with more games
@@ -1831,18 +1834,15 @@ function renderRecords(){ const ae=document.activeElement; if(ae&&(ae.id==='h2A'
   const pl=p=>`data-player="${encodeURIComponent(p)}"`, ni=i=>`data-night="${i}"`;
   const pips=(n,c,live)=>`<span class="pips ${c}">${'<i></i>'.repeat(Math.min(n,12))}${live&&n<=12?'<i class="nx"></i>':''}${n>12?`<b>+${n-12}</b>`:''}</span>`;
   const when=r=>r.live?'still going':`ended ${R.day(r.ended)}`; // a live record says so; a date alone read as a closed record
-  const W=R.winStreak, L=R.loseStreak, hot=R.hot&&R.hot.n>=3&&!(R.hot.p===W.p&&R.hot.n===W.n)?R.hot:null; // a run of one or two isn't a hot hand
+  const W=R.winStreak, hot=R.hot&&R.hot.n>=3&&!(R.hot.p===W.p&&R.hot.n===W.n)?R.hot:null; // a run of one or two isn't a hot hand
   const streaks=`<section class="ig hero"><p class="eyebrow">Streaks</p>
     <button class="rec igrow" ${pl(W.p)}><span class="igmain"><span class="igname">${escH(W.p)}</span>${pips(W.n,'w',W.live)}<span class="igsub">Longest win streak · ${when(W)}</span></span><span class="ignum pos">W${W.n}</span></button>
-    ${hot?`<button class="rec igrow" ${pl(hot.p)}><span class="igmain"><span class="igname sm">${escH(hot.p)}</span>${pips(hot.n,'w sm')}<span class="igsub">Hot hand · still going</span></span><span class="ignum sm pos">W${hot.n}</span></button>`:''}
-    <button class="rec igrow" ${pl(L.p)}><span class="igmain"><span class="igname sm">${escH(L.p)}</span>${pips(L.n,'l sm')}<span class="igsub">Cold spell · ${when(L)}</span></span><span class="ignum sm neg">L${L.n}</span></button></section>`;
+    ${hot?`<button class="rec igrow" ${pl(hot.p)}><span class="igmain"><span class="igname sm">${escH(hot.p)}</span>${pips(hot.n,'w sm')}<span class="igsub">Hot hand · still going</span></span><span class="ignum sm pos">W${hot.n}</span></button>`:''}</section>`;
   const mx=R.mvpRace.length?R.mvpRace[0].n:1; // no night ended yet (first night in progress): no race to show
   const race=!R.mvpRace.length?'':`<section class="ig"><p class="eyebrow">Night MVPs</p>${R.mvpRace.map((m,k)=>`<button class="rec igrow" ${pl(m.p)}><span class="racename">${escH(m.p)}</span><span class="track"><span class="fill ${m.n===mx?'lead':''}" style="width:${Math.round(m.n/mx*100)}%"></span></span><span class="racen num">${m.n}</span></button>`).join('')}<p class="igsub">${R.nights} night${R.nights===1?'':'s'} played</p></section>`;
-  const B=R.bestNight, Wn=R.worstNight, sw=Math.max(B.pm,-Wn.pm,1);
-  const swing=`<section class="ig"><p class="eyebrow">Best and worst night</p><div class="swing">
-    <button class="rec swl" ${ni(Wn.i)}><span class="ignum neg num">${fmt(Wn.pm)}</span><span class="swtrack"><span class="swbar neg" style="width:${Math.round(-Wn.pm/sw*100)}%"></span></span><span class="igsub">${escH(Wn.p)} · ${R.day(Wn.date)}</span></button>
-    <span class="swaxis"></span>
-    <button class="rec swr" ${ni(B.i)}><span class="ignum pos num">${fmt(B.pm)}</span><span class="swtrack"><span class="swbar pos" style="width:${Math.round(B.pm/sw*100)}%"></span></span><span class="igsub">${escH(B.p)} · ${R.day(B.date)}</span></button></div></section>`;
+  // Top nights replaced "Best and worst night": Records only names people for good things now
+  const TN=R.topNights, tmx=TN.length?TN[0].pm:1;
+  const swing=!TN.length?'':`<section class="ig"><p class="eyebrow">Top nights</p>${TN.map((x,k)=>`<button class="rec igrow" ${ni(x.i)}><span class="racename">${escH(x.p)}</span><span class="track"><span class="fill ${k===0?'lead':''}" style="width:${Math.round(x.pm/tmx*100)}%"></span></span><span class="racen wide num">${fmt(x.pm)}</span></button>`).join('')}<p class="igsub">Each player's best night. Tap one to see it.</p></section>`;
   // the two single-game records count the points out as balls: a blowout is 11 lime balls next to 1 gray one, and a
   // game that went past 10-10 circles every point after the tie, so you can see the overtime
   const BALL='<circle cx="10" cy="10" r="9"/><g fill="rgba(0,0,0,.35)"><circle cx="6" cy="7" r="1.4"/><circle cx="11" cy="5" r="1.4"/><circle cx="14" cy="10" r="1.4"/><circle cx="8" cy="12" r="1.4"/><circle cx="12" cy="15" r="1.4"/></g>';
@@ -1851,16 +1851,15 @@ function renderRecords(){ const ae=document.activeElement; if(ae&&(ae.id==='h2A'
   const marathon=x=>{ const ot=x.ls>=GAME_TO-1&&x.ws>GAME_TO, many=x.ws>14, extra=x.ws+x.ls-2*(GAME_TO-1);
     return `<section class="ig"><p class="eyebrow ebrow">Longest game · ${R.day(x.date)}${ot?'<span class="otb">Overtime</span>':''}</p><button class="rec bc" ${ni(x.i)}>${side(x.win,x.ws,'w',ot?GAME_TO-1:null,many)}${side(x.lose,x.ls,'l',ot?GAME_TO-1:null,many)}</button><p class="igsub">${ot?`Tied at ${GAME_TO-1}, then ${extra} more point${extra===1?'':'s'} to settle it. Circled balls are overtime.`:`${x.ws+x.ls} points, the most in one game.`}</p></section>`; };
   const boards=marathon(R.marathon);
-  // partners: the best and the worst record together, a dot per game (lime won, red lost)
+  // partners: the best record together, a dot per game (lime won, red lost)
   const duo=k=>k.split(' & ').map(escH).join(' <span class="amp">&amp;</span> ');
   const recpips=(w,l,need)=>w+l+need>12?`<span class="prbar" role="img" aria-label="${w} won, ${l} lost">${w?`<span class="w" style="flex:${w}"></span>`:''}${l?`<span class="l" style="flex:${l}"></span>`:''}</span>`:`<span class="pips sm" role="img" aria-label="${w} won, ${l} lost">${'<i class="w"></i>'.repeat(w)}${'<i class="l"></i>'.repeat(l)}${'<i class="o"></i>'.repeat(need)}</span>`;
   const prow=(x,cls,sub,need)=>`<div class="igrow"><span class="igmain"><span class="igname">${duo(x.k)}</span>${recpips(x.w,x.l,need||0)}<span class="igsub">${sub}</span></span><span class="ignum ${cls} num">${x.w}-${x.l}</span></div>`;
-  const pair=R.dream?`<section class="ig"><p class="eyebrow">Partners</p>${prow(R.dream,'pos','Dream team · best record together')}${R.chem?`<span class="igdiv"></span>${prow(R.chem,'neg','Bad chemistry · worst record together')}`:''}<p class="igsub">Pairs with ${R.pairMin} or more games together</p></section>`
-    :R.near?(()=>{ const need=R.pairMin-R.near.n; return `<section class="ig"><p class="eyebrow">Partners</p>${prow(R.near,'mute',`Closest to qualifying · ${need} more game${need===1?'':'s'}`,need)}<p class="igsub">Dream team and Bad chemistry unlock once a pair has played ${R.pairMin} games together</p></section>`; })():'';
+  const pair=R.dream?`<section class="ig"><p class="eyebrow">Partners</p>${prow(R.dream,'pos','Dream team · best record together')}<p class="igsub">Pairs with ${R.pairMin} or more games together</p></section>`
+    :R.near?(()=>{ const need=R.pairMin-R.near.n; return `<section class="ig"><p class="eyebrow">Partners</p>${prow(R.near,'mute',`Closest to qualifying · ${need} more game${need===1?'':'s'}`,need)}<p class="igsub">Dream team unlocks once a pair has played ${R.pairMin} games together</p></section>`; })():'';
   const rings=(n,c)=>`<span class="rings ${c}">${'<i></i>'.repeat(Math.min(n,10))}${n>10?`<b>+${n-10}</b>`:''}</span>`;
-  const bagels=R.gave||R.ate?`<section class="ig"><p class="eyebrow">Bagel shop · 11–0 games</p>
-    ${R.gave?`<button class="rec igrow" ${pl(R.gave.p)}><span class="igmain"><span class="igname sm">${escH(R.gave.p)} <em>served</em></span>${rings(R.gave.n,'w')}</span><span class="ignum sm pos num">${R.gave.n}</span></button>`:''}
-    ${R.ate?`<button class="rec igrow" ${pl(R.ate.p)}><span class="igmain"><span class="igname sm">${escH(R.ate.p)} <em>ate</em></span>${rings(R.ate.n,'l')}</span><span class="ignum sm neg num">${R.ate.n}</span></button>`:''}</section>`:'';
+  const bagels=R.gave?`<section class="ig"><p class="eyebrow">Bagel shop · 11–0 games</p>
+    ${R.gave?`<button class="rec igrow" ${pl(R.gave.p)}><span class="igmain"><span class="igname sm">${escH(R.gave.p)} <em>served</em></span>${rings(R.gave.n,'w')}</span><span class="ignum sm pos num">${R.gave.n}</span></button>`:''}</section>`:'';
   // Week by week
   const RD=raceData(); let chart='';
   if(RD){ const P=RD.players, who=P.includes(raceWho)?raceWho:P.includes(me())?me():P[0], n=P.length, k=RD.rows.length, W=340, L=30, Rt=W-84, GAP=22, top=14, PH=Math.max(360,GAP*(n-1)+10), H=top+PH+26;
@@ -1903,7 +1902,6 @@ function renderRecords(){ const ae=document.activeElement; if(ae&&(ae.id==='h2A'
   // Clutch
   const clutch=R.clutch?`<section class="ig"><p class="eyebrow">Clutch · games decided by 2</p>
     <button class="rec igrow" ${pl(R.clutch.p)}><span class="igmain"><span class="igname sm">${escH(R.clutch.p)}</span>${recpips(R.clutch.w,R.clutch.l,0)}<span class="igsub">Best record when it goes down to the wire</span></span><span class="ignum sm pos num">${R.clutch.w}-${R.clutch.l}</span></button>
-    ${R.heart?`<span class="igdiv"></span><button class="rec igrow" ${pl(R.heart.p)}><span class="igmain"><span class="igname sm">${escH(R.heart.p)}</span>${recpips(R.heart.w,R.heart.l,0)}<span class="igsub">Heartbreak · most of his close ones got away</span></span><span class="ignum sm neg num">${R.heart.w}-${R.heart.l}</span></button>`:''}
     <p class="igsub">${R.close} of the league's ${R.games} games came down to 2 points. Players with 3 or more of them.</p></section>`:'';
   el.innerHTML=`<div class="igwrap">${chart}${streaks}${race}${swing}${pair}${h2}${clutch}${boards}${bagels}</div>`;
   // a panel draws when you get to it, not when the page opens: panels below the fold would otherwise finish unseen
@@ -2487,7 +2485,7 @@ let toastT; function toast(m,ms){ const t=$('#toast'); t.textContent=m; t.hidden
 // startup happens once the league loads (see live sync above)
 window.addEventListener('hashchange',()=>{ const h=location.hash.slice(1); if(['tonight','season','bracket','history'].includes(h)&&h!==state.tab) show(h,null); });
 
-const BUILD='921726f2';
+const BUILD='7a17bc99';
 let dismissedBuild=null;
 function showUpdate(on){ $('#updateBar').hidden=!on; $('#updateScrim').hidden=!on; }
 async function checkBuild(){ try{ const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'}); const j=await r.json(); if(j.build&&j.build!==BUILD&&j.build!==dismissedBuild){ latestBuild=j.build; showUpdate(true); } }catch(_){} }
