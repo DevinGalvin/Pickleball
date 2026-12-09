@@ -1795,7 +1795,7 @@ function renderRecords(){ const ae=document.activeElement; if(ae&&(ae.id==='h2A'
   const pips=(n,c,live)=>`<span class="pips ${c}">${'<i></i>'.repeat(Math.min(n,12))}${live&&n<=12?'<i class="nx"></i>':''}${n>12?`<b>+${n-12}</b>`:''}</span>`;
   const when=r=>r.live?'still going':`ended ${R.day(r.ended)}`; // a live record says so; a date alone read as a closed record
   const W=R.winStreak, hot=R.hot&&R.hot.n>=3&&!(R.hot.p===W.p&&R.hot.n===W.n)?R.hot:null; // a run of one or two isn't a hot hand
-  const streaks=`<section class="ig hero"><p class="eyebrow">Streaks</p>
+  const streaks=`<section class="ig"><p class="eyebrow">Streaks</p>
     <button class="rec igrow" ${pl(W.p)}><span class="igmain"><span class="igname">${escH(W.p)}</span>${pips(W.n,'w',W.live)}<span class="igsub">Longest win streak · ${when(W)}</span></span><span class="ignum pos">W${W.n}</span></button>
     ${hot?`<button class="rec igrow" ${pl(hot.p)}><span class="igmain"><span class="igname sm">${escH(hot.p)}</span>${pips(hot.n,'w sm')}<span class="igsub">Hot hand · still going</span></span><span class="ignum sm pos">W${hot.n}</span></button>`:''}</section>`;
   const mx=R.mvpRace.length?R.mvpRace[0].n:1; // no night ended yet (first night in progress): no race to show
