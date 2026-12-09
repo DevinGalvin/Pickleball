@@ -1677,8 +1677,8 @@ function renderPlayer(){
     ${sw?`<div class="stat"><p class="eyebrow">Streak</p><div class="v num pos">W${streak}</div><div class="d">${streak} win${streak===1?'':'s'} in a row</div></div>`:`<div class="stat"><p class="eyebrow">Games</p><div class="v num">${t.gp}</div><div class="d">this season</div></div>`}
     <div class="stat"><p class="eyebrow">Last ${last.length}</p><div class="v num">${lw}–${last.length-lw}</div><div class="form" aria-hidden="true">${last.map(w=>`<i class="${w?'w':''}"></i>`).join('')}</div></div>
     <div class="stat"><p class="eyebrow">Night MVP</p><div class="v num">${mvps}</div><div class="d">of ${done.length} night${done.length===1?'':'s'}</div></div>
-    <div class="stat half"><p class="eyebrow">Win %</p><div class="v num">${Math.round(t.w/t.gp*100)}%</div></div>
-    <div class="stat half"><p class="eyebrow">Best night</p><div class="v num">${fmt(bestN)}</div></div>
+    <div class="stat half" ${bestN<0?'style="grid-column:1/-1"':''}><p class="eyebrow">Win %</p><div class="v num">${Math.round(t.w/t.gp*100)}%</div></div>
+    ${bestN<0?'':`<div class="stat half"><p class="eyebrow">Best night</p><div class="v num">${fmt(bestN)}</div></div>`}
     ${bp?`<div class="stat big" style="background:var(--panel);border:0"><p class="eyebrow">Best partner</p><div class="v pn">${bp[0]}</div><div class="d num">${fmt(r1(bp[1].pm/bp[1].n))} avg · ${bp[1].n} games together</div></div>`:''}
     ${nem||vic?rival('Nemesis',nem)+rival('Favorite victim',vic):''}`;
   // cumulative +/- line, one point per game played

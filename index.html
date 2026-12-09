@@ -1721,8 +1721,8 @@ function renderPlayer(){
     ${sw?`<div class="stat"><p class="eyebrow">Streak</p><div class="v num pos">W${streak}</div><div class="d">${streak} win${streak===1?'':'s'} in a row</div></div>`:`<div class="stat"><p class="eyebrow">Games</p><div class="v num">${t.gp}</div><div class="d">this season</div></div>`}
     <div class="stat"><p class="eyebrow">Last ${last.length}</p><div class="v num">${lw}–${last.length-lw}</div><div class="form" aria-hidden="true">${last.map(w=>`<i class="${w?'w':''}"></i>`).join('')}</div></div>
     <div class="stat"><p class="eyebrow">Night MVP</p><div class="v num">${mvps}</div><div class="d">of ${done.length} night${done.length===1?'':'s'}</div></div>
-    <div class="stat half"><p class="eyebrow">Win %</p><div class="v num">${Math.round(t.w/t.gp*100)}%</div></div>
-    <div class="stat half"><p class="eyebrow">Best night</p><div class="v num">${fmt(bestN)}</div></div>
+    <div class="stat half" ${bestN<0?'style="grid-column:1/-1"':''}><p class="eyebrow">Win %</p><div class="v num">${Math.round(t.w/t.gp*100)}%</div></div>
+    ${bestN<0?'':`<div class="stat half"><p class="eyebrow">Best night</p><div class="v num">${fmt(bestN)}</div></div>`}
     ${bp?`<div class="stat big" style="background:var(--panel);border:0"><p class="eyebrow">Best partner</p><div class="v pn">${bp[0]}</div><div class="d num">${fmt(r1(bp[1].pm/bp[1].n))} avg · ${bp[1].n} games together</div></div>`:''}
     ${nem||vic?rival('Nemesis',nem)+rival('Favorite victim',vic):''}`;
   // cumulative +/- line, one point per game played
@@ -2486,7 +2486,7 @@ let toastT; function toast(m,ms){ const t=$('#toast'); t.textContent=m; t.hidden
 // startup happens once the league loads (see live sync above)
 window.addEventListener('hashchange',()=>{ const h=location.hash.slice(1); if(['tonight','season','bracket','history'].includes(h)&&h!==state.tab) show(h,null); });
 
-const BUILD='1c3b7666';
+const BUILD='ae213ca3';
 let dismissedBuild=null;
 function showUpdate(on){ $('#updateBar').hidden=!on; $('#updateScrim').hidden=!on; }
 async function checkBuild(){ try{ const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'}); const j=await r.json(); if(j.build&&j.build!==BUILD&&j.build!==dismissedBuild){ latestBuild=j.build; showUpdate(true); } }catch(_){} }
