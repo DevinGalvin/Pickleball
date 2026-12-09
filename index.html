@@ -1810,6 +1810,9 @@ function records(){
   // bagels and games played
   const gave={}, ate={}, gp={}; games.forEach(x=>{ const d=diffs(x.g); const reg=p=>!gOf(x.g,p); for(const p in d) if(reg(p)) gp[p]=(gp[p]||0)+1; if(Math.min(x.g.sa,x.g.sb)===0){ const aw=x.g.sa>x.g.sb; (aw?x.g.a:x.g.b).filter(reg).forEach(p=>gave[p]=(gave[p]||0)+1); (aw?x.g.b:x.g.a).filter(reg).forEach(p=>ate[p]=(ate[p]||0)+1); } });
   const gv=top(gave,v=>v), at=top(ate,v=>v); R.gave=gv?{p:gv,n:gave[gv]}:null; R.ate=at?{p:at,n:ate[at]}:null;
+  // the bagel shop lists the 11-0 games by the team that served them, newest first. A shutout is a team's doing, so a
+  // one-name leaderboard was wrong (it dropped the partner on a tie). Winners only; a game with a guest in it is left out.
+  R.bagels=games.filter(x=>Math.min(x.g.sa,x.g.sb)===0&&Math.max(x.g.sa,x.g.sb)>0&&!x.g.gu).map(x=>({k:(x.g.sa>x.g.sb?x.g.a:x.g.b).slice().sort((p,q)=>p.localeCompare(q)).join(' & '),date:x.date,i:x.i})).reverse();
   // clutch: record in games decided by 2, the smallest margin there is. Same sample rule as partners (3+ such games).
   const cl={}; games.forEach(x=>{ if(Math.abs(x.g.sa-x.g.sb)!==2) return; const d=diffs(x.g); for(const p in d) if(!gOf(x.g,p)){ cl[p]=cl[p]||{w:0,l:0}; d[p]>0?cl[p].w++:cl[p].l++; } });
   const cq=Object.keys(cl).filter(p=>cl[p].w+cl[p].l>=3), cp=p=>cl[p].w/(cl[p].w+cl[p].l), cn=p=>cl[p].w+cl[p].l;
@@ -1859,8 +1862,10 @@ function renderRecords(){ const ae=document.activeElement; if(ae&&(ae.id==='h2A'
   const pair=R.dream?`<section class="ig"><p class="eyebrow">Partners</p>${prow(R.dream,'pos','Dream team · best record together')}<p class="igsub">Pairs with ${R.pairMin} or more games together</p></section>`
     :R.near?(()=>{ const need=R.pairMin-R.near.n; return `<section class="ig"><p class="eyebrow">Partners</p>${prow(R.near,'mute',`Closest to qualifying · ${need} more game${need===1?'':'s'}`,need)}<p class="igsub">Dream team unlocks once a pair has played ${R.pairMin} games together</p></section>`; })():'';
   const rings=(n,c)=>`<span class="rings ${c}">${'<i></i>'.repeat(Math.min(n,10))}${n>10?`<b>+${n-10}</b>`:''}</span>`;
-  const bagels=R.gave?`<section class="ig"><p class="eyebrow">Bagel shop · 11–0 games</p>
-    ${R.gave?`<button class="rec igrow" ${pl(R.gave.p)}><span class="igmain"><span class="igname sm">${escH(R.gave.p)} <em>served</em></span>${rings(R.gave.n,'w')}</span><span class="ignum sm pos num">${R.gave.n}</span></button>`:''}</section>`:'';
+  const BG=R.bagels, BGMAX=5;
+  const bagels=BG.length?`<section class="ig"><p class="eyebrow">Bagel shop · 11–0 games</p>
+    ${BG.slice(0,BGMAX).map(x=>`<button class="rec igrow" ${ni(x.i)}><span class="igmain"><span class="igname sm">${duo(x.k)}</span><span class="igsub">Served ${R.day(x.date)}</span></span>${rings(1,'w')}</button>`).join('')}
+    <p class="igsub">${BG.length>BGMAX?`Latest ${BGMAX} of ${BG.length} shutouts.`:`${BG.length} shutout${BG.length===1?'':'s'} in ${R.games} games.`} Tap one to see the night.</p></section>`:'';
   // Week by week
   const RD=raceData(); let chart='';
   if(RD){ const P=RD.players, who=P.includes(raceWho)?raceWho:P.includes(me())?me():P[0], n=P.length, k=RD.rows.length, W=340, L=30, Rt=W-84, GAP=22, top=14, PH=Math.max(360,GAP*(n-1)+10), H=top+PH+26;
@@ -2486,7 +2491,7 @@ let toastT; function toast(m,ms){ const t=$('#toast'); t.textContent=m; t.hidden
 // startup happens once the league loads (see live sync above)
 window.addEventListener('hashchange',()=>{ const h=location.hash.slice(1); if(['tonight','season','bracket','history'].includes(h)&&h!==state.tab) show(h,null); });
 
-const BUILD='ae213ca3';
+const BUILD='c6ecdbe3';
 let dismissedBuild=null;
 function showUpdate(on){ $('#updateBar').hidden=!on; $('#updateScrim').hidden=!on; }
 async function checkBuild(){ try{ const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'}); const j=await r.json(); if(j.build&&j.build!==BUILD&&j.build!==dismissedBuild){ latestBuild=j.build; showUpdate(true); } }catch(_){} }
