@@ -371,6 +371,7 @@ header.top .date{white-space:nowrap}
 .bk.fn .hd{color:var(--ball)}
 .bk.fn .r .sd{color:#dce8f3}
 .bk.fn .r.l .nm,.bk.fn .r.l .sc{color:#b9cde4}
+.bk .ft{font-size:12px;color:var(--sub)}
 .bk.fn .ft{font-size:12px;color:#dce8f3}
 .bk.fn.won{border-color:var(--ball)}
 .bk.fn.won .ft{color:var(--ball);font-weight:600;letter-spacing:1.2px;text-transform:uppercase}
@@ -1631,7 +1632,7 @@ $('#rafters').addEventListener('click',e=>{ const b=e.target.closest('button'); 
 function poBracketHtml(teams,S,live){ const nm=i=>poName(teams[i]);
   const semi=k=>{ const m=S&&S.matches[k], ids=m?m.t:[[0,3],[1,2]][k], on=live.includes(k), has=m&&(m.gs.length||m.done);
     const row=i=>{ const w=m&&m.done&&m.win===i, l=m&&m.done&&m.lose===i; return `<div class="r${w?' w':''}${l?' l':''}"><span class="sd num">${i+1}</span><span class="nm">${nm(i)}</span>${has?`<span class="sc num">${i===m.t[0]?m.wa:m.wb}</span>`:''}</div>`; };
-    return `<div class="bk s${k+1}${on?' live':''}"><div class="hd"><span>Semi ${k+1}</span>${on?'<b>Live</b>':''}</div>${row(ids[0])}${row(ids[1])}</div>`; };
+    return `<div class="bk s${k+1}${on?' live':''}"><div class="hd"><span>Semi ${k+1}</span>${on?'<b>Live</b>':''}</div>${row(ids[0])}${row(ids[1])}${m&&m.done?'':'<div class="ft">Best of 3</div>'}</div>`; };
   const f=S&&S.final, on=live.includes('F'), done=S&&S.champ!=null;
   const frow=(j)=>{ if(!f) return `<div class="r q"><span class="nm">Semi ${j+1} winner</span></div>`; const i=f.t[j], w=done&&S.champ===i, l=done&&S.champ!==i;
     return `<div class="r${w?' w':''}${l?' l':''}"><span class="sd num">${i+1}</span><span class="nm">${nm(i)}</span>${f.gs.length||done?`<span class="sc num">${j?f.wb:f.wa}</span>`:''}</div>`; };
