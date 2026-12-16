@@ -1066,7 +1066,7 @@ function renderCheckin(){
   else if(rs) rs.textContent='';
   if(poSetup) $('#checkinHint').textContent=poHint(n,two,LATE);
   $('#checkinHint').hidden=!$('#checkinHint').textContent;
-  $('#v-checkin').classList.toggle('posetup',poSetup); $('#poPanel').hidden=!poSetup||n<4; $('#poBack').hidden=!poSetup; if(poSetup&&n>=4) $('#poTeamList').innerHTML=poSeed(active()).map(poRow).join('');
+  $('#v-checkin').classList.toggle('posetup',poSetup); $('#poPanel').hidden=!poSetup||n<4||poLine(active()).length<4; $('#poBack').hidden=!poSetup; if(poSetup&&n>=4) $('#poTeamList').innerHTML=poSeed(active()).map(poRow).join('');
   $('#startBtn').disabled=n<4;
   // Before league night, check-in is a sign-up, not a headcount, and the court stays shut. Anyone can tap Start
   // on a Monday to see the matchups and drop the whole group onto a scoring screen a day early; this stops that.
@@ -1474,6 +1474,15 @@ document.querySelectorAll('#pairSeg button').forEach(b=>b.onclick=()=>{ state.pa
 // Semis are 1 v 4 and 2 v 3, best of 3; the final is best of 5, winner takes all. On one court the semis take turns game by
 // game (the one with fewer games played goes next), so every team rests between games. On two courts both run at once.
 const PO_TOP=8;
+// Who gets in. Showing up all season counts for more than a hot rating over a few nights. Play half of the season's nights to be
+// eligible, three quarters to be a regular (4 and 6 of 8). Regulars are in first, by rating; whoever else is eligible takes the
+// spots that are left, by rating. The ones who get in are then seeded by rating, so the teams stay even.
+const PO_MIN=.5, PO_REG=.75;
+function poBar(){ const n=allNights().length; return {n,min:Math.ceil(n*PO_MIN),reg:Math.ceil(n*PO_REG)}; }
+// the line for a spot, first to last, from these players. Anyone short of the minimum is not in it.
+function poLine(players){ const B=poBar(), R=ranking(false).filter(r=>players.includes(r.p)&&r.np>=B.min);
+  return R.filter(r=>r.np>=B.reg).concat(R.filter(r=>r.np<B.reg)).map(r=>r.p); }
+const poShort=players=>{ const L=poLine(players); return players.filter(p=>!L.includes(p)); };
 let poSetup=false; // this phone is on the playoff check-in; nothing is shared or locked until Start
 const PO_SIT=[2,0,1]; // who sits first on a team of three
 const poName=t=>{ const p=(t&&t.p)||[]; return escH(p.length>2? p.slice(0,-1).join(', ')+' & '+p[p.length-1] : p.length? p.join(' & ') : 'Open spot'); };
@@ -1482,8 +1491,8 @@ const poB=P=>!!P&&P.fmt==='b';
 // season standings rank (1-based) of everyone with games this season
 function poRanks(){ const m={}; ranking(false).filter(r=>r.s).forEach((r,i)=>m[r.p]=i+1); return m; }
 // seeds → teams. Split pairs the top half with the bottom half in order; snake is 1 with last. An odd one joins the lowest team.
-function poSeed(players){ const R=ranking(false).filter(r=>players.includes(r.p)); const rt=r=>r.rating==null?-99:r.rating;
-  if(R.length>=PO_TOP){ const rk=poRanks(); const x=R.slice(0,PO_TOP).map(r=>r.p);
+function poSeed(players){ const inn=poLine(players).slice(0,PO_TOP); const R=ranking(false).filter(r=>inn.includes(r.p)); const rt=r=>r.rating==null?-99:r.rating;
+  if(R.length>=PO_TOP){ const rk=poRanks(); const x=R.map(r=>r.p);
     return [[0,2],[1,3],[4,6],[5,7]].map(([a,b],i)=>({s:i+1,p:[x[a],x[b]],rk:[rk[x[a]],rk[x[b]]]})); }
   const odd=R.length%2?R[R.length-1]:null; const n=R.length-(odd?1:0); const teams=[];
   if(state.pairing==='snake'){ for(let i=0;i<n/2;i++) teams.push([R[i],R[n-1-i]]); } else { for(let i=0;i<n/2;i++) teams.push([R[i],R[i+n/2]]); }
@@ -1592,14 +1601,17 @@ function renderCourtPO(){
 // start: teams from who is at the court, schedule from how many teams and courts
 function poInit(){ const T=state.tonight; if(T.started||T.games.length){ toast("End tonight's night first."); return false; }
   if(guests().some(p=>T.present.has(p))){ toast('Playoffs are for league players. Take the guest off first.'); return false; } T.guests=[];
-  const A=active(); if(A.length<4){ toast('Need 4 to play.'); return false; }
-  const b=A.length>=PO_TOP; const teams=poSeed(A).map(t=>({s:t.s,p:t.p})); T.po={teams,...poSchedule(teams.length,T.courts||1,b)}; T.current=null; poSetup=false; return true; }
-function poHint(n,two,LATE){ if(n<4) return `Need 4 to play (${n} ${LATE.length?'here now':'checked in'}).`; const t=Math.floor(n/2);
-  if(n>=PO_TOP){ const out=poOut(poSeed(active()),active());
-    return `${n} here: the top 8 make 4 teams. Semis are best of 3, then a best-of-5 final.`+(two?' Both semis at once on two courts.':' The semis take turns, one game each.')+(out.length?` ${out.join(', ')} ${out.length>1?'are':'is'} outside the top 8 tonight.`:''); }
-  return `${n} here: ${t} teams${n%2?', one team of three':''}. `+(t===2?'One match for the title, best of 3.':t===3||(t===4&&two)?`${t===4?'Two courts. ':''}Everyone plays everyone, best of 3. Then the top two play the final.`:'One court: each matchup is one game, then a best-of-3 final.')+(LATE.length?` ${LATE.join(', ')} ${LATE.length>1?'join':'joins'} a team on arrival.`:''); }
+  const A=active(), L=poLine(A); if(A.length<4){ toast('Need 4 to play.'); return false; }
+  if(L.length<4){ toast(`Need 4 who have played ${poBar().min} nights this season.`); return false; }
+  const b=L.length>=PO_TOP; const teams=poSeed(A).map(t=>({s:t.s,p:t.p})); T.po={teams,...poSchedule(teams.length,T.courts||1,b)}; T.current=null; poSetup=false; return true; }
+function poHint(n,two,LATE){ if(n<4) return `Need 4 to play (${n} ${LATE.length?'here now':'checked in'}).`;
+  const A=active(), short=poShort(A), B=poBar(); const sh=short.length?` ${short.join(', ')} ${short.length>1?'have':'has'} not played ${B.min} night${B.min===1?'':'s'} this season, so ${short.length>1?'they sit':'he sits'} out.`:'';
+  n-=short.length; if(n<4) return `Need 4 who have played ${B.min} night${B.min===1?'':'s'} this season (${n} here).`+sh; const t=Math.floor(n/2);
+  if(n>=PO_TOP){ const out=poOut(poSeed(A),A).filter(p=>!short.includes(p));
+    return `${n} here: the top 8 make 4 teams. Semis are best of 3, then a best-of-5 final.`+(two?' Both semis at once on two courts.':' The semis take turns, one game each.')+(out.length?` ${out.join(', ')} ${out.length>1?'are':'is'} outside the top 8 tonight.`:'')+sh; }
+  return sh.trim()+(sh?' ':'')+`${n} here: ${t} teams${n%2?', one team of three':''}. `+(t===2?'One match for the title, best of 3.':t===3||(t===4&&two)?`${t===4?'Two courts. ':''}Everyone plays everyone, best of 3. Then the top two play the final.`:'One court: each matchup is one game, then a best-of-3 final.')+(LATE.length?` ${LATE.join(', ')} ${LATE.length>1?'join':'joins'} a team on arrival.`:''); }
 // someone arrives after the start: onto a short team first, else the lowest team of two as a third
-function poAdd(p){ const P=state.tonight.po; if(P.teams.some(t=>t.p.includes(p))) return; let i=P.teams.findIndex(t=>t.p.length<2);
+function poAdd(p){ const P=state.tonight.po; if(P.teams.some(t=>t.p.includes(p))||!poLine([p]).length) return; let i=P.teams.findIndex(t=>t.p.length<2);
   if(poB(P)&&i<0) return; // the bracket's teams are set; a late arrival only fills a team that lost a man
   if(i<0) for(let k=P.teams.length-1;k>=0&&i<0;k--) if(P.teams[k].p.length===2) i=k; if(i<0) i=P.teams.length-1;
   const short=P.teams[i].p.length<2; P.teams[i].p.push(p); if(short) state.tonight.current=null; }
@@ -1680,18 +1692,20 @@ function renderPlayoffs(){ renderRafters();
     return; }
   // 3. all season: what the playoffs would be if they started today
   E.textContent='Playoffs preview'; H.textContent='If the playoffs started today';
-  const seeds=ranking(false).filter(r=>r.s).map(r=>r.p);
+  const played=ranking(false).filter(r=>r.s), seeds=poLine(played.map(r=>r.p)), bar=poBar(), nts=k=>`${k} night${k===1?'':'s'}`;
   if(seeds.length<4){ B.innerHTML='<p class="hint">Need at least 4 players with games this season to set the teams.</p>'; return; }
+  const short=played.filter(r=>!seeds.includes(r.p)).map(r=>`${escH(r.p)} (${r.np})`);
+  const who=bar.n?`<p class="posec">Who gets in</p><div class="ponote"><span>${bar.n===1?'One night':bar.n+' nights'} played so far. Play ${bar.min} to be eligible${bar.reg>bar.min?`, ${bar.reg} to be a regular`:''}. Regulars get in first, then everyone else who is eligible, by rating. Over 8 weeks that is 4 and 6.${short.length?`<br>Not enough nights yet: ${short.join(', ')}.`:''}</span></div>`:'';
   const teams=poSeed(seeds); const start=admin()?`<button class="ghost" id="poStart">Start playoffs</button><p class="hint" style="text-align:center">Only organizers see this. Nothing locks until check-in is done.</p>`:`<div class="ponote">${orgs().length?escH(orgNames())+' can start the playoffs.':'An organizer starts the playoffs.'}</div>`;
   if(seeds.length>=PO_TOP){ const out=seeds.slice(PO_TOP);
     B.innerHTML=`<p class="hint">The top 8 make it. Semis are best of 3, the final is best of 5.</p>`+poBracketHtml(teams,null,[])
       +`<p class="posec">How teams are made</p><div class="poteams">${teams.map(t=>`<div class="pt"><span class="sd num">${t.s}</span><span class="tx"><span class="nm">${poName(t)}</span><span class="meta">${poRk(t)}</span></span></div>`).join('')}</div>`
-      +`<p class="hint" style="text-align:center">Teams are set from who shows up that night: if someone in the top 8 can't make it, the next one in line plays.${out.length?` Next in line: ${escH(out.join(', '))}.`:''}</p>`+start; return; }
+      +`<p class="hint" style="text-align:center">The eight who get in are seeded by rating. Teams are set from who shows up that night: if one of them can't make it, the next one in line plays.${out.length?` Next in line: ${escH(out.join(', ')).replace(/\.$/,'')}.`:''}</p>`+who+start; return; }
   const sch=poSchedule(teams.length,1); const nm=i=>poName(teams[i]);
   const lines=sch.ms.map((m,k)=>`<div class="ln"><span class="k">Match ${k+1}</span><span class="v">${nm(m[0])} vs ${nm(m[1])}</span></div>`).join('')+`<div class="ln"><span class="k fin">The final</span><span class="v">${sch.ms.length?'Top two · winner takes all':nm(0)+' vs '+nm(1)}</span></div>`;
   const how=teams.length===2?'One match for the title, best of 3.':teams.length===3?'Everyone plays everyone, best of 3. Then the top two play the final.':teams.length===4?'Everyone plays everyone, then the top two play a best-of-3 final. With two courts every match is best of 3; on one court each matchup is one game.':'Everyone plays everyone, one game each. Then the top two play a best-of-3 final.';
   B.innerHTML=teams.map(poRow).join('')+`<p class="posec">How the night goes</p><div class="poplan">${lines}</div><p class="hint" style="text-align:center">${how} Teams are set from who shows up that night.</p>`
-    +start;
+    +who+start;
 }
 $('#poStrip').onclick=()=>{ haptic(); show('bracket',null); };
 $('#poBody').addEventListener('click',e=>{
@@ -2521,7 +2535,7 @@ const fit=(()=>{ const root=document.documentElement, st={alone:navigator.standa
   logo.addEventListener('mousedown',start); logo.addEventListener('mouseup',stop); logo.addEventListener('mouseleave',stop);
 })();
 
-const BUILD='267c70f5';
+const BUILD='8189ebc0';
 let dismissedBuild=null;
 function showUpdate(on){ $('#updateBar').hidden=!on; $('#updateScrim').hidden=!on; }
 async function checkBuild(){ try{ const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'}); const j=await r.json(); if(j.build&&j.build!==BUILD&&j.build!==dismissedBuild){ latestBuild=j.build; showUpdate(true); } }catch(_){} }

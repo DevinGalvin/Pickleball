@@ -78,7 +78,8 @@ With 8 or more checked in, the check-in screen offers a second court. It is neve
 ## Playoffs
 
 - An organizer starts them from the Playoffs tab; the night then runs on Game Night under the lime PICKLE PLAYOFFS header.
-- 8 or more at the court: a bracket. The top 8 by rating make four teams: #1+#3, #2+#4, #5+#7, #6+#8. Semis are 1 v 4 and 2 v 3, best of 3. The final is best of 5, winner takes all. Anyone ranked below 8 sits out; a late arrival only fills a team that lost a man.
+- Who gets in (`PO_MIN`, `PO_REG`): play half of the season's nights to be eligible and three quarters to be a regular (4 and 6 of 8; the bar moves with the nights played so the preview works all season). Regulars get in first, by rating; everyone else who is eligible takes the spots left, by rating. The ones who get in are then seeded by rating. A player short of the minimum sits out, even if he is at the court. The Playoffs preview spells this out under "Who gets in" and lists who is short.
+- 8 or more eligible at the court: a bracket. The top 8 in that line, seeded by rating, make four teams: #1+#3, #2+#4, #5+#7, #6+#8. Semis are 1 v 4 and 2 v 3, best of 3. The final is best of 5, winner takes all. Anyone ranked below 8 sits out; a late arrival only fills a team that lost a man.
 - One court: the semis take turns, one game each (the semi with fewer games goes next), so every team rests between games. Two courts: both semis at once.
 - The strip under the header shows each series score and opens the bracket. The Playoffs tab draws the bracket all season (as a preview), during the night and after it, with the current match game by game.
 - Fewer than 8: the older format (everyone plays everyone, then a best-of-3 final; split or snake pairing from Settings).
