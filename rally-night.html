@@ -1019,8 +1019,9 @@ function renderCheckin(){
   const T=state.tonight; const np=T.present.size; const LATE=[...lateSet()].filter(p=>T.present.has(p)).sort((x,y)=>x.localeCompare(y)); const n=np-LATE.length; // n = at the court now
   $('#lateBtn').hidden=np===0; $('#lateBtn').textContent=LATE.length?`Late: ${LATE.join(', ')} · Change`:'Anyone running late?';
   // Court 2 is an opt-in, never a default: it isn't always free. Only offered at 8+, where it means nobody (or far fewer) sits.
-  if(np<8) T.courts=1; const two=T.courts===2;
-  $('#courtsSeg').hidden=np<8; document.querySelectorAll('#courtsSeg button').forEach(b=>b.classList.toggle('on',+b.dataset.c===(two?2:1)));
+  const poN=poSetup||!!T.po; // playoffs are court 1 only
+  if(np<8||poN) T.courts=1; const two=T.courts===2;
+  $('#courtsSeg').hidden=np<8||poN; document.querySelectorAll('#courtsSeg button').forEach(b=>b.classList.toggle('on',+b.dataset.c===(two?2:1)));
   $('#checkinHint').textContent = (LATE.length?`${LATE.join(', ')} ${LATE.length>1?'join':'joins'} the draw on arrival. `:'') + (n<4?`Need 4 to play (${n} ${LATE.length?'here now':'checked in'}).`: n===4?'4 players: partners rotate every game.': n===5?'5 players: one sits each game.': n===6?'6 players: two sit each game.': n===7?'7 players: three sit each game.'
     : two ? (n===8?'Two courts: everyone plays every round.':`Two courts: ${n-8} sit each round.`) : `${n} players: ${n-4} sit each game.${np>=8&&!two?' Is court 2 open tonight?':''}`);
   // the headcount line rides in the "In" header when there is one; the bottom hint keeps only late arrivals and the court 2 question
@@ -1432,11 +1433,12 @@ document.querySelectorAll('#pairSeg button').forEach(b=>b.onclick=()=>{ state.pa
 // from there it is the same court and the same score sheet. The only stored state is tonight.po (the teams and the schedule).
 // Everything else (who won each match, who is in the final, the champion) is worked out from tonight's games, each tagged with
 // its match (m: 0..n-1, 'T' for a one-game tiebreak, 'F' for the final). So Undo and an organizer's fix just work.
-// Format: everyone plays everyone, best of 3; the top two play a best-of-3 final, winner takes all. Four teams on one court
+// Every playoff game is on court 1: the second court is never used on playoff night.
+// Format: everyone plays everyone, best of 3; the top two play a best-of-3 final, winner takes all. Four teams
 // play one game per matchup so the night still fits. An odd player joins the lowest team: two play, one sits, rotating.
 // With 8 or more at the court it is a bracket instead (fmt 'b'): the top 8 make four teams, #1+#3, #2+#4, #5+#7, #6+#8.
-// Semis are 1 v 4 and 2 v 3, best of 3; the final is best of 5, winner takes all. On one court the semis take turns game by
-// game (the one with fewer games played goes next), so every team rests between games. On two courts both run at once.
+// Semis are 1 v 4 and 2 v 3, best of 3; the final is best of 3 too, winner takes all. The semis take turns game by
+// game (the one with fewer games played goes next), so every team rests between games.
 const PO_TOP=8;
 // Who gets in. Showing up all season counts for more than a hot rating over a few nights. Play half of the season's nights to be
 // eligible, three quarters to be a regular (4 and 6 of 8). Regulars are in first, by rating; whoever else is eligible takes the
@@ -1495,7 +1497,7 @@ function poState(P,games){
       // the last spot in the final: match record, then +/-, then one game for it
       if(tie(b,c)&&!tie(a,b)){ const m=tbm=mk([b.i,c.i],'T',1); if(m.done){ fin=[a.i,m.win]; why='A one-game tiebreak decided the last spot in the final.'; } else tb=m; }
       else { fin=[a.i,b.i]; why=tie(b,c)?'Tied all the way down, so the higher seeds play the final.':b.w===c.w?(a.w===b.w?'All tied on matches, so +/- decided who plays the final.':'Tied on matches, so +/- decided the last spot in the final.'):''; } } }
-  const final=fin?mk(fin,'F',b?3:2):null;
+  const final=fin?mk(fin,'F',2):null;
   return {b,matches,tab,rank,rrDone,tb,tbm,fin,final,why,champ:final&&final.done?final.win:null};
 }
 // the two who play for a team this game. A team of three sits whoever has played most; a team down to one borrows a free player.
@@ -1540,7 +1542,7 @@ function renderCourtPO(){
   const one=next[0]&&poMatch(S,next[0].m);
   const gl=S.champ!=null?'Champions':!next.length?'Playoffs':multi?(S.b?'Both semis':`Matches ${next.map(g=>g.m+1).join(' & ')}`):S.b&&one.k!=='F'?`Semi ${one.k+1} · Game ${one.wa+one.wb+1}`:one.k==='F'?`The final · Game ${one.wa+one.wb+1}`:one.k==='T'?'Tiebreak · one game':one.nd>1?`Match ${one.k+1} · Game ${one.wa+one.wb+1}`:`Match ${one.k+1} of ${P.ms.length}`;
   const gn=$('#gameNum'); if(gn.textContent!==gl){ gn.textContent=gl; gn.classList.remove('flip'); void gn.offsetWidth; gn.classList.add('flip'); }
-  const sub=S.champ!=null||!next.length?'':S.b?(multi||one.k!=='F'?'Semis · best of 3':'Best of 5 · winner takes all'):multi?'':one.k==='F'?'Winner takes all':one.k==='T'?'For the last spot in the final':''; $('#poSub').hidden=!sub; $('#poSub').textContent=sub;
+  const sub=S.champ!=null||!next.length?'':S.b?(multi||one.k!=='F'?'Semis · best of 3':'Best of 3 · winner takes all'):multi?'':one.k==='F'?'Winner takes all':one.k==='T'?'For the last spot in the final':''; $('#poSub').hidden=!sub; $('#poSub').textContent=sub;
   stopSims(); $('#courts').classList.toggle('serve',fresh&&next.length>0); $('#courts').classList.toggle('multi',multi);
   $('#courts').innerHTML = next.length? next.map((g,i)=>boardHtml(g,i,multi)).join('')
     : S.champ!=null? poChampHtml(P,S,season().name)+`<button class="cta" id="poSave">Save the playoffs</button>`
@@ -1554,7 +1556,7 @@ function renderCourtPO(){
   // up next: the next round of matches, or the final
   let nx=''; if(next.length&&S.b){ if(one.k==='F') nx='Winner takes all';
       else { const other=!multi&&S.matches.find(m=>!m.done&&m.k!==one.k);
-        nx=other?`<span class="vs">Semi ${other.k+1} · Game ${other.wa+other.wb+1}</span><br>${poName(P.teams[other.t[0]])}<span class="vs">vs</span>${poName(P.teams[other.t[1]])}`:'The final<br><span class="vs">Best of 5, winner takes all</span>'; } }
+        nx=other?`<span class="vs">Semi ${other.k+1} · Game ${other.wa+other.wb+1}</span><br>${poName(P.teams[other.t[0]])}<span class="vs">vs</span>${poName(P.teams[other.t[1]])}`:'The final<br><span class="vs">Best of 3, winner takes all</span>'; } }
   else if(next.length){ if(one&&one.k==='F'&&!multi) nx='Winner takes all'; else if(!S.rrDone){ const ri=P.rounds.findIndex(r=>r.some(k=>!S.matches[k].done)); const r=P.rounds[ri+1];
       nx=r? r.map((k,i)=>`${r.length>1?`<span class="vs">C${i+1}</span>`:''}${poName(P.teams[P.ms[k][0]])}<span class="vs">vs</span>${poName(P.teams[P.ms[k][1]])}`).join('<br>') : 'The final<br><span class="vs">Top two, winner takes all</span>'; } else nx='The final'; }
   $('#nextNames').innerHTML=nx;
@@ -1567,13 +1569,13 @@ function poInit(){ const T=state.tonight; if(T.started||T.games.length){ toast("
   if(guests().some(p=>T.present.has(p))){ toast('Playoffs are for league players. Take the guest off first.'); return false; } T.guests=[];
   const A=active(), L=poLine(A); if(A.length<4){ toast('Need 4 to play.'); return false; }
   if(L.length<4){ toast(`Need 4 who have played ${poBar().min} nights this season.`); return false; }
-  const b=L.length>=PO_TOP; const teams=poSeed(A).map(t=>({s:t.s,p:t.p})); T.po={teams,...poSchedule(teams.length,T.courts||1,b)}; T.current=null; poSetup=false; return true; }
+  const b=L.length>=PO_TOP; const teams=poSeed(A).map(t=>({s:t.s,p:t.p})); T.courts=1; T.po={teams,...poSchedule(teams.length,1,b)}; T.current=null; poSetup=false; return true; }
 function poHint(n,two,LATE){ if(n<4) return `Need 4 to play (${n} ${LATE.length?'here now':'checked in'}).`;
   const A=active(), short=poShort(A), B=poBar(); const sh=short.length?` ${short.join(', ')} ${short.length>1?'have':'has'} not played ${B.min} night${B.min===1?'':'s'} this season, so ${short.length>1?'they sit':'he sits'} out.`:'';
   n-=short.length; if(n<4) return `Need 4 who have played ${B.min} night${B.min===1?'':'s'} this season (${n} here).`+sh; const t=Math.floor(n/2);
   if(n>=PO_TOP){ const out=poOut(poSeed(A),A).filter(p=>!short.includes(p));
-    return `${n} here: the top 8 make 4 teams. Semis are best of 3, then a best-of-5 final.`+(two?' Both semis at once on two courts.':' The semis take turns, one game each.')+(out.length?` ${out.join(', ')} ${out.length>1?'are':'is'} outside the top 8 tonight.`:'')+sh; }
-  return sh.trim()+(sh?' ':'')+`${n} here: ${t} teams${n%2?', one team of three':''}. `+(t===2?'One match for the title, best of 3.':t===3||(t===4&&two)?`${t===4?'Two courts. ':''}Everyone plays everyone, best of 3. Then the top two play the final.`:'One court: each matchup is one game, then a best-of-3 final.')+(LATE.length?` ${LATE.join(', ')} ${LATE.length>1?'join':'joins'} a team on arrival.`:''); }
+    return `${n} here: the top 8 make 4 teams. Semis and the final are best of 3, all on court 1. The semis take turns, one game each.`+(out.length?` ${out.join(', ')} ${out.length>1?'are':'is'} outside the top 8 tonight.`:'')+sh; }
+  return sh.trim()+(sh?' ':'')+`${n} here: ${t} teams${n%2?', one team of three':''}. `+(t===2?'One match for the title, best of 3.':t===3?'Everyone plays everyone, best of 3. Then the top two play the final.':'Each matchup is one game, then a best-of-3 final.')+' All on court 1.'+(LATE.length?` ${LATE.join(', ')} ${LATE.length>1?'join':'joins'} a team on arrival.`:''); }
 // someone arrives after the start: onto a short team first, else the lowest team of two as a third
 function poAdd(p){ const P=state.tonight.po; if(P.teams.some(t=>t.p.includes(p))||!poLine([p]).length) return; let i=P.teams.findIndex(t=>t.p.length<2);
   if(poB(P)&&i<0) return; // the bracket's teams are set; a late arrival only fills a team that lost a man
@@ -1633,7 +1635,7 @@ function poBracketHtml(teams,S,live){ const nm=i=>poName(teams[i]);
   const f=S&&S.final, on=live.includes('F'), done=S&&S.champ!=null;
   const frow=(j)=>{ if(!f) return `<div class="r q"><span class="nm">Semi ${j+1} winner</span></div>`; const i=f.t[j], w=done&&S.champ===i, l=done&&S.champ!==i;
     return `<div class="r${w?' w':''}${l?' l':''}"><span class="sd num">${i+1}</span><span class="nm">${nm(i)}</span>${f.gs.length||done?`<span class="sc num">${j?f.wb:f.wa}</span>`:''}</div>`; };
-  return `<div class="pobr"><div class="cn${f?' lit':''}" aria-hidden="true"></div>${semi(0)}${semi(1)}<div class="bk fn${on?' live':''}${done?' won':''}"><div class="hd"><span>The final</span>${on?'<b>Live</b>':''}</div>${frow(0)}${frow(1)}<div class="ft">${done?'Champions':'Best of 5 · winner takes all'}</div></div></div>`; }
+  return `<div class="pobr"><div class="cn${f?' lit':''}" aria-hidden="true"></div>${semi(0)}${semi(1)}<div class="bk fn${on?' live':''}${done?' won':''}"><div class="hd"><span>The final</span>${on?'<b>Live</b>':''}</div>${frow(0)}${frow(1)}<div class="ft">${done?'Champions':'Best of 3 · winner takes all'}</div></div></div>`; }
 // one match, game by game, with the games still to come
 function poGamesHtml(P,m,onCourt){ const nm=i=>poName(P.teams[i]); const played=m.gs.length, max=2*m.nd-1, lead=Math.max(m.wa,m.wb);
   let h=m.gs.map((g,j)=>`<div class="gl"><span class="k">Game ${j+1}</span><span class="v">${nm(g.sa>g.sb?m.t[0]:m.t[1])}</span><span class="sc num">${Math.max(g.sa,g.sb)}–${Math.min(g.sa,g.sb)}</span></div>`).join('');
@@ -1662,13 +1664,13 @@ function renderPlayoffs(){ renderRafters();
   const who=bar.n?`<p class="posec">Who gets in</p><div class="ponote"><span>${bar.n===1?'One night':bar.n+' nights'} played so far. Play ${bar.min} to be eligible${bar.reg>bar.min?`, ${bar.reg} to be a regular`:''}. Regulars get in first, then everyone else who is eligible, by rating. Over 8 weeks that is 4 and 6.${short.length?`<br>Not enough nights yet: ${short.join(', ')}.`:''}</span></div>`:'';
   const teams=poSeed(seeds); const start=admin()?`<button class="ghost" id="poStart">Start playoffs</button><p class="hint" style="text-align:center">Only organizers see this. Nothing locks until check-in is done.</p>`:`<div class="ponote">${orgs().length?escH(orgNames())+' can start the playoffs.':'An organizer starts the playoffs.'}</div>`;
   if(seeds.length>=PO_TOP){ const out=seeds.slice(PO_TOP);
-    B.innerHTML=`<p class="hint">The top 8 make it. Semis are best of 3, the final is best of 5.</p>`+poBracketHtml(teams,null,[])
+    B.innerHTML=`<p class="hint">The top 8 make it. Semis and the final are best of 3, all on court 1.</p>`+poBracketHtml(teams,null,[])
       +`<p class="posec">How teams are made</p><div class="poteams">${teams.map(t=>`<div class="pt"><span class="sd num">${t.s}</span><span class="tx"><span class="nm">${poName(t)}</span><span class="meta">${poRk(t)}</span></span></div>`).join('')}</div>`
       +`<p class="hint" style="text-align:center">The eight who get in are seeded by rating. Teams are set from who shows up that night: if one of them can't make it, the next one in line plays.${out.length?` Next in line: ${escH(out.join(', ')).replace(/\.$/,'')}.`:''}</p>`+who+start; return; }
   const sch=poSchedule(teams.length,1); const nm=i=>poName(teams[i]);
   const lines=sch.ms.map((m,k)=>`<div class="ln"><span class="k">Match ${k+1}</span><span class="v">${nm(m[0])} vs ${nm(m[1])}</span></div>`).join('')+`<div class="ln"><span class="k fin">The final</span><span class="v">${sch.ms.length?'Top two · winner takes all':nm(0)+' vs '+nm(1)}</span></div>`;
-  const how=teams.length===2?'One match for the title, best of 3.':teams.length===3?'Everyone plays everyone, best of 3. Then the top two play the final.':teams.length===4?'Everyone plays everyone, then the top two play a best-of-3 final. With two courts every match is best of 3; on one court each matchup is one game.':'Everyone plays everyone, one game each. Then the top two play a best-of-3 final.';
-  B.innerHTML=teams.map(poRow).join('')+`<p class="posec">How the night goes</p><div class="poplan">${lines}</div><p class="hint" style="text-align:center">${how} Teams are set from who shows up that night.</p>`
+  const how=teams.length===2?'One match for the title, best of 3.':teams.length===3?'Everyone plays everyone, best of 3. Then the top two play the final.':teams.length===4?'Everyone plays everyone, one game each. Then the top two play a best-of-3 final.':'Everyone plays everyone, one game each. Then the top two play a best-of-3 final.';
+  B.innerHTML=teams.map(poRow).join('')+`<p class="posec">How the night goes</p><div class="poplan">${lines}</div><p class="hint" style="text-align:center">${how} All on court 1. Teams are set from who shows up that night.</p>`
     +who+start;
 }
 $('#poStrip').onclick=()=>{ haptic(); show('bracket',null); };
