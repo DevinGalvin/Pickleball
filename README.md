@@ -138,7 +138,7 @@ With 8 or more checked in, the check-in screen offers a second court. It is neve
 
 ## Court 2
 
-Court 2 is the worse court. On a two-court night each game remembers its court, and who plays is decided first; the courts only decide where, so balancing never makes anyone wait. The foursome with more court 2 games tonight gets court 1 (squared, so one player piling up court 2 games outweighs several with one each); ties go to court 2 games this season, then a coin flip. Both courts still finish before the next round is drawn.
+Court 2 is the worse court. On a two-court night each game remembers its court, and who plays is decided first, so balancing never makes anyone wait. Then the eight are split into the two foursomes with court 2 in mind (`C2_W`): the players with the most court 2 games tonight land together on court 1 (counts are squared, so one player piling them up outweighs several with one each; near ties go to court 2 games this season). Fresh partners and matchups still count in that split. In simulated nights the gap between the most and fewest court 2 games is 0 with 8 players and 1 or 2 with 9, down from about 3, with partner variety unchanged. Both courts still finish before the next round is drawn.
 
 ## Sitting this game
 
