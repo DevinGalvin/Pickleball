@@ -132,12 +132,15 @@ function applyRemote(d){
     if(state.tab) show(state.tab, state.sub);
   } finally { applying=false; }
 }
+// One-time fix for the night of 2026-12-22: Mike D and Steve K were added to the league and should have been guests.
+// Runs on the first organizer phone to open the app, does nothing once they are off the roster. Safe to delete after.
+function oneTimeFix(){ if(!admin()) return; ['Mike D','Steve K'].forEach(p=>{ const N=PLAYERS.includes(p)?playedNights(p):[]; if(N.length===1&&N[0].date==='2026-12-22'&&!N[0].live&&canGuest(p)) makeGuest(p); }); }
 const startView=()=>{ const h=(location.hash||'#tonight').slice(1); show(['tonight','season','bracket','history'].includes(h)?h:'tonight', null); };
 dataRef.on('value', snap=>{
   const d=snap.val();
   if(!loaded){
     loaded=true; $('#connecting').hidden=true;
-    if(d){ applyRemote(d); startView(); claimOrg(); return; }
+    if(d){ applyRemote(d); startView(); claimOrg(); oneTimeFix(); return; }
     // nothing at /league/data: don't guess, and never write demo data over a league we couldn't read
     blocked=true; startView(); toast('No league data found. Nothing will be saved.');
     return;
