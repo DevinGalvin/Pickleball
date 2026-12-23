@@ -1783,9 +1783,10 @@ function records(){
   for(const k of ['w','l']){ const b=best[k]; if(!b) continue; const nx=seq[b.p][b.j+1]; b.live=!nx; b.ended=nx?nx.date:null; }
   R.winStreak=best.w; R.loseStreak=best.l; const hp=Object.keys(cur).filter(p=>cur[p].w).sort((a,b)=>cur[b].n-cur[a].n||a.localeCompare(b))[0]; R.hot=hp?{p:hp,n:cur[hp].n}:null;
   // nights: MVP count, best and worst single night
-  const mv={}, tn=[]; let bn=null, wn=null; nights.forEach(({n,i})=>{ const t=tally(n.games); if(!Object.keys(t).length) return; if(!n.live){ const m=mvpOf(t); mv[m]=(mv[m]||0)+1; }
+  const mv={}, mvAt={}, tn=[]; let bn=null, wn=null; nights.forEach(({n,i})=>{ const t=tally(n.games); if(!Object.keys(t).length) return; if(!n.live){ const m=mvpOf(t); mv[m]=(mv[m]||0)+1; mvAt[m]=i; }
     for(const p in t){ if(gOf(n.games.find(g=>inGame(g,p)),p)) continue; tn.push({p,pm:t[p].pm,date:n.date,i}); if(!bn||t[p].pm>bn.pm) bn={p,pm:t[p].pm,date:n.date,i}; if(!wn||t[p].pm<wn.pm) wn={p,pm:t[p].pm,date:n.date,i}; } });
-  const mp=top(mv,v=>v); R.mvp=mp?{p:mp,n:mv[mp]}:null; R.mvpRace=Object.keys(mv).sort((a,b)=>mv[b]-mv[a]||a.localeCompare(b)).slice(0,4).map(p=>({p,n:mv[p]})); R.bestNight=bn; R.worstNight=wn;
+  // Night MVPs lists everyone who has won one, so the bars add up to the nights; a tie goes to the most recent winner
+  const mp=top(mv,v=>v); R.mvp=mp?{p:mp,n:mv[mp]}:null; R.mvpRace=Object.keys(mv).sort((a,b)=>mv[b]-mv[a]||mvAt[b]-mvAt[a]||a.localeCompare(b)).map(p=>({p,n:mv[p]})); R.bestNight=bn; R.worstNight=wn;
   // top nights: the five biggest single nights by anyone, plus nights only. The same man can be on it more than once.
   R.topNights=tn.filter(x=>x.pm>0).sort((a,b)=>b.pm-a.pm||a.i-b.i||a.p.localeCompare(b.p)).slice(0,5);
   // pairs with a real sample
