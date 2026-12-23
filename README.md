@@ -98,6 +98,7 @@ With 8 or more checked in, the check-in screen offers a second court. It is neve
 - A guest is a one-night sub. On check-in, "+ Add a player or guest" asks for a name, then "Joining the league" or "Guest, just tonight". Mid-night, "Who's here" has "A guest just got here". Anyone with the group PIN can add one.
 - He plays in the rotation like anyone else and shows on that night's board with a GUEST tag. He is never in the standings, Night MVP, the records, partners, rivals or Season Wrapped. Everyone else's games with him count as usual.
 - How: guests live in `tonight.guests` (never in the roster) and each game one plays is stamped `gu:[name]`. `tally()` skips a stamped player unless asked for the whole night. The list empties when the night ends.
+- Added to the league by mistake: an organizer presses and holds his name on check-in and picks "Make him a guest". The games he already played get the `gu` stamp and he leaves the roster, so he is treated as a guest from his first game. Offered only while all his games are on one night (tonight or a saved one), never on playoff night.
 - No guests on playoff night. A game with a guest in it can't be the Longest game record.
 
 ## Season Wrapped

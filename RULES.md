@@ -9,10 +9,10 @@ Two tiers. The group PIN runs a night. The admin code changes anything already s
 | Add a player | yes | yes |
 | Fix or delete a saved game (tonight or History) | no | yes |
 | Delete a night | no | yes |
-| Rename or remove a player | no | yes |
+| Rename or remove a player, or make one a guest | no | yes |
 | Season settings, pairing, end the season | no | yes |
 
-A corrected game carries a stamp everyone sees: "Edited by Evan, Nov 10, 7:42 PM · was 11–7".
+A corrected score just shows the corrected score. No "edited" line is kept or shown.
 
 ## Setup
 
@@ -65,7 +65,7 @@ Tested in the Firebase emulator (28 permission checks plus a two-phone run of th
 
 ## Who the app thinks you are
 
-- On first open each phone is asked "Who are you?" and remembers the name. It is not a login and grants nothing; it lets the app show your role and put a name on a corrected score.
+- On first open each phone is asked "Who are you?" and remembers the name. It is not a login and grants nothing; it lets the app show your role and name the night's scorer.
 - `/league/data/organizers` is the list of organizer names everyone sees. An organizer phone adds its own name; only the organizer code can write it.
 
 ## Layout

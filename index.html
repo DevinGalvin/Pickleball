@@ -196,7 +196,6 @@ header.top .date{white-space:nowrap}
 .log .item .t{min-width:0;overflow-wrap:anywhere}
 .log .item .t.r{text-align:right}
 .log .item.ro{grid-template-columns:22px 1fr auto 1fr;padding-right:10px}
-.log .item .ed{grid-column:1/-1;text-align:center;font-size:11px;line-height:1.2;color:var(--mute)}
 .adminlink{align-self:center;border:0;color:var(--mute);font-size:13px}
 .log .w{color:var(--ball)}
 
@@ -877,6 +876,16 @@ const gOf=(g,p)=>!!(g.gu&&g.gu.includes(p));
 const guTag=g=>{ const G=guests().filter(p=>inGame(g,p)); return G.length?{gu:G}:{}; };
 const nightGuests=N=>[...new Set((N.games||[]).flatMap(g=>g.gu||[]))];
 function dropGuest(p){ state.tonight.guests=guests().filter(x=>x!==p); }
+// Added to the league by mistake: he played before anyone marked him a guest. Only offered while every game he has is on one
+// night, so a real season can't be undone by a wrong tap. His games get the gu stamp, he leaves the roster, and if that night
+// is still open (or he is checked in) he carries on as tonight's guest.
+const playedNights=p=>allNightsEver().filter(n=>n.games.some(g=>inGame(g,p)));
+function canGuest(p){ const T=state.tonight; if(T.po||poSetup||!PLAYERS.includes(p)) return false; const N=playedNights(p); return N.length===1||(!N.length&&T.present.has(p)); }
+function makeGuest(p){ const T=state.tonight, N=playedNights(p)[0];
+  if(N) N.games.forEach(g=>{ if(inGame(g,p)&&!gOf(g,p)) g.gu=(g.gu||[]).concat(p); });
+  PLAYERS.splice(PLAYERS.indexOf(p),1); if(state.organizers) state.organizers=state.organizers.filter(x=>x!==p);
+  if(T.present.has(p)||(N&&N.live)) guests().push(p); else lateSet().delete(p);
+  haptic(15); flushScored(); renderCheckin(); persist(); toast(`${p} is a guest now. Out of the standings.`); }
 function tally(games,all){ const t={}; games.forEach(g=>{ const d=diffs(g); for(const p in d){ if(!all&&gOf(g,p)) continue; t[p]=t[p]||{pm:0,gp:0,w:0,l:0}; t[p].pm+=d[p]; t[p].gp++; d[p]>0?t[p].w++:t[p].l++; } }); return t; }
 const season = ()=>state.seasons[state.seasons.length-1];
 // every night ever, including the one in progress
@@ -1286,9 +1295,8 @@ $('#sitting').addEventListener('click',e=>{ const sn=e.target.closest('.sitnm');
   const b=e.target.closest('.latehere'); if(!b) return; const p=decodeURIComponent(b.dataset.p); haptic(15); arrive(p); renderCourt(); persist(); toast(`${p} is in the next draw`); });
 // Saved games are read-only unless this phone is an admin: no Edit button, no long press. A corrected game says who fixed it and what it was.
 const escH=x=>String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;');
-function edText(e){ const w=new Date(e.at).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}); return `Edited by ${escH(e.by)}, ${w}${e.was?` · was ${escH(e.was)}`:''}`; }
 function logHtml(games,reverse){ const arr=games.map((x,i)=>({x,i})); if(reverse) arr.reverse(); const ad=admin();
-  return arr.map(({x,i})=>{ const aw=x.sa>x.sb; return `<div class="item ${ad?'pressable':'ro'}" data-g="${i}"><span class="n num">${i+1}</span><div class="t ${aw?'w':''}">${x.a.join(' & ')}</div><div class="sc num">${x.sa}–${x.sb}</div><div class="t r ${aw?'':'w'}">${x.b.join(' & ')}</div>${ad?`<button class="rowedit" data-g="${i}" aria-label="Edit game ${i+1}">Edit</button>`:''}${x.ed?`<div class="ed">${edText(x.ed)}</div>`:''}</div>`; }).join(''); }
+  return arr.map(({x,i})=>{ const aw=x.sa>x.sb; return `<div class="item ${ad?'pressable':'ro'}" data-g="${i}"><span class="n num">${i+1}</span><div class="t ${aw?'w':''}">${x.a.join(' & ')}</div><div class="sc num">${x.sa}–${x.sb}</div><div class="t r ${aw?'':'w'}">${x.b.join(' & ')}</div>${ad?`<button class="rowedit" data-g="${i}" aria-label="Edit game ${i+1}">Edit</button>`:''}</div>`; }).join(''); }
 // Who's here is read-only: the view is shared, so looking must never reset everyone's screen. Edit (inside) does the reset.
 function editPresent(){ state.tonight.started=false; flushScored(); $('#startBtn').textContent='Back to the court'; show('tonight'); persist(); }
 $('#editPresent').onclick=()=>{ const T=state.tonight; const here=[...T.present].sort((x,y)=>x.localeCompare(y)); const P=here.map(p=>lateSet().has(p)?p+' (late)':p); const c=T.courts===2?' · two courts':'';
@@ -1369,7 +1377,7 @@ $('#boxA').onclick=()=>{ haptic(); pickWin('a'); };
 $('#boxB').onclick=()=>{ haptic(); pickWin('b'); };
 $('#sheetClose').onclick=()=>{ hideSheet('#sheet'); state.pending=null; $('#saveScore').textContent='Save & next game'; };
 $('#saveScore').onclick=()=>{ const p=state.pending,T=state.tonight; const sc=pendingScore(p); if(!sc) return; haptic(20);
-  if(p.edit){ const g=p.edit.games[p.edit.i]; if(g.sa!==sc.sa||g.sb!==sc.sb) g.ed={by:adminName(),at:Date.now(),was:(g.ed&&g.ed.was)||`${g.sa}–${g.sb}`}; g.sa=sc.sa; g.sb=sc.sb; hideSheet('#sheet'); state.pending=null; $('#saveScore').textContent='Save & next game'; p.edit.after(); persist(); toast('Score updated'); return; }
+  if(p.edit){ const g=p.edit.games[p.edit.i]; delete g.ed; g.sa=sc.sa; g.sb=sc.sb; hideSheet('#sheet'); state.pending=null; $('#saveScore').textContent='Save & next game'; p.edit.after(); persist(); toast('Score updated'); return; }
   const cur=normCur(T.current)||[]; const g=cur[p.idx]; if(!g) return;
   const lost=sc.sa>sc.sb?g.b:g.a, won=sc.sa>sc.sb?g.a:g.b; const snap=T.po?null:lost.map(x=>({p:x,n:winStreak(x)})).filter(x=>x.n>=STREAK_MIN).sort((a,b)=>b.n-a.n)[0];
   g.sa=sc.sa; g.sb=sc.sb; g.at=Date.now();
@@ -2267,11 +2275,12 @@ longPress($('#roster'),'.chip[data-p]',el=>{ const p=el.dataset.p; const played=
   const lateAct=late? {label:'Here now',gated:true,run:()=>{ haptic(); arrive(p); flushScored(); renderCheckin(); persist(); toast(`${p} is in the draw`); }}
     : {label:on?'Running late':'In, but running late',gated:true,run:()=>{ haptic(); state.tonight.present.add(p); lateSet().add(p); flushScored(); renderCheckin(); persist(); toast(`${p} sits out until he arrives`); }};
   const doneAct=on&&state.tonight.games.some(g=>inGame(g,p))?[{label:'Done for the night',gated:true,run:()=>checkOut(p)}]:[];
-  actionSheet('Player',p,[lateAct,...doneAct].concat(!admin()?[]:[
+  actionSheet('Player',p,[lateAct,...doneAct].concat(!admin()||!PLAYERS.includes(p)?[]:[
     {label:'Rename',run:()=>actionSheet('Rename',p,[{label:'Save name',run:v=>{ if(!v||v===p) return; if(PLAYERS.some(x=>x.toLowerCase()===v.toLowerCase())){ toast(`${v} is already on the roster`); return; }
       PLAYERS[PLAYERS.indexOf(p)]=v; if(state.organizers) state.organizers=state.organizers.map(x=>x===p?v:x); if(ME===p) setMe(v); const fix=g=>{ g.a=g.a.map(x=>x===p?v:x); g.b=g.b.map(x=>x===p?v:x); };
       state.nights.forEach(n=>n.games.forEach(fix)); state.tonight.games.forEach(fix); (normCur(state.tonight.current)||[]).forEach(fix);
       if(state.tonight.present.delete(p)) state.tonight.present.add(v); if(lateSet().delete(p)) lateSet().add(v); credits().forEach(c=>{ if(c.p===p) c.p=v; }); renderCheckin(); persist(); toast(`${p} is now ${v}`); }}],{value:p,placeholder:'Name'})},
+    ...(canGuest(p)?[{label:'Make him a guest',run:()=>confirmSheet('Make him a guest',played?`${p} stays on the night's board but comes out of the standings, records and MVP.`:`${p} plays tonight as a guest and comes off the roster.`,'Yes, make him a guest',()=>makeGuest(p))}]:[]),
     {label:played?'Remove from roster':'Remove',danger:true,run:()=>confirmSheet('Remove',played?`${p} has played this season. Past games stay in history; ${p} just leaves the check-in list.`:`Remove ${p} from the roster?`,'Yes, remove',()=>{
       PLAYERS.splice(PLAYERS.indexOf(p),1); if(state.organizers) state.organizers=state.organizers.filter(x=>x!==p); state.tonight.present.delete(p); lateSet().delete(p); flushScored(); renderCheckin(); persist(); toast(`${p} removed`); })}
   ])); });
@@ -2546,7 +2555,7 @@ const fit=(()=>{ const root=document.documentElement, st={alone:navigator.standa
   logo.addEventListener('mousedown',start); logo.addEventListener('mouseup',stop); logo.addEventListener('mouseleave',stop);
 })();
 
-const BUILD='599a7727';
+const BUILD='80c9df1a';
 let dismissedBuild=null;
 function showUpdate(on){ $('#updateBar').hidden=!on; $('#updateScrim').hidden=!on; }
 async function checkBuild(){ try{ const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'}); const j=await r.json(); if(j.build&&j.build!==BUILD&&j.build!==dismissedBuild){ latestBuild=j.build; showUpdate(true); } }catch(_){} }
