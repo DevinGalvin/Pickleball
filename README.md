@@ -148,3 +148,7 @@ Who's sitting is a line under the court ("Sitting this game"), not a panel besid
 ## Rotation
 
 Each draw scores every possible foursome and split and picks the cheapest. Costs, highest first: games behind the leader, a repeat partner (more if they partnered in the last two rounds), an exact rematch (more if recent), sitting out twice in a row, a repeat opponent. First serve goes to whoever in the game has served first the fewest times tonight, then this season; the server is `a[1]`.
+
+## A week off
+
+An organizer taps "Not playing Tue …? Skip it" under the Start button on the sign-up screen. Nothing new is stored and the Firebase rules are unchanged: `tonight.date` moves to the following Tuesday (what End night already does) and the names already in are cleared. The sign-up, countdown and share message then point at the next Tuesday, with a "No pickle Tue …" note on top that carries an organizer-only Undo. `skippedDate()` works the skipped Tuesday out from `tonight.date` and the saved nights.

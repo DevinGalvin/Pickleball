@@ -95,6 +95,11 @@ header.top .date{white-space:nowrap}
 .lockline svg{width:16px;height:16px;flex:none}
 .textlink{align-self:center;min-height:40px;padding:0 8px;color:var(--mute);font-size:14px;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px}
 .latelink{align-self:center;border:0;color:var(--mute);font-size:14px}
+/* a week off: one quiet card above the sign-up, content centered top to bottom */
+.skipnote{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:8px 14px;border-radius:12px;background:var(--panel-2);border:1.5px solid var(--line);border-left:4px solid var(--ball);font-size:15px;color:var(--sub);margin:0}
+.skipnote[hidden]{display:none}
+.skipnote b{color:var(--fg);font-weight:600}
+.skipnote .textlink{align-self:center;flex:none;padding:0 4px}
 .latehere{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 8px;width:100%;min-height:44px;margin-top:6px;padding:6px 10px;border-radius:10px;background:var(--panel-2);font-size:14px;font-weight:600;color:#f5b942;text-align:left}
 .latehere b{color:var(--ball);font-weight:700;white-space:nowrap}
 .pickgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -306,7 +311,7 @@ header.top .date{white-space:nowrap}
 .chart .tip[hidden]{display:none}
 
 /* season sheet */
-.field{display:flex;flex-direction:column;gap:6px}
+.field{display:flex;flex-direction:column;gap:6px}.field[hidden]{display:none}
 .field input{display:block;box-sizing:border-box;width:100%;max-width:100%;min-width:0;min-height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel-2);padding:0 12px;-webkit-appearance:none;appearance:none;text-align:left}
 .field input[type=date]{color:var(--fg);height:48px;display:flex;align-items:center;padding-block:0}
 .field input::-webkit-date-and-time-value{text-align:left;margin:auto 0;line-height:1.2}
@@ -585,6 +590,7 @@ nav.tabs button.on svg{transform:translateY(-2px) scale(1.08)}
 
     <!-- TONIGHT: check-in -->
     <section class="view" id="v-checkin">
+      <div class="skipnote" id="skipNote" hidden></div>
       <div><p class="eyebrow" id="ciEyebrow">Tonight</p><h2 id="ciTitle">Who's here?</h2></div>
       <div class="roster" id="roster"></div>
       <div class="addrow" id="addrow" hidden><input id="newName" placeholder="Name" maxlength="20" autocomplete="off" autocapitalize="words"><button class="ghost" id="addConfirm">Joining the league</button><button class="ghost" id="addGuest">Guest, just tonight</button><button class="ghost" id="addCancel">Cancel</button></div>
@@ -597,6 +603,7 @@ nav.tabs button.on svg{transform:translateY(-2px) scale(1.08)}
       <button class="textlink" id="poBack" hidden>Not tonight. Back to a regular night.</button>
       <p class="hint" id="startHint" hidden style="text-align:center;margin-top:8px"></p>
       <button class="ghost" id="shareBtn" hidden style="align-self:center;margin-top:6px;display:inline-flex;align-items:center;gap:8px"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>Share the sign-up</button>
+      <button class="textlink" id="skipBtn" hidden></button>
     </section>
 
     <!-- TONIGHT: court -->
@@ -1051,6 +1058,10 @@ function renderCheckin(){
   lastEarly=early; const locked=early&&!back; $('#startBtn').classList.toggle('locked',locked);
   $('#startBtn').textContent=locked?`Starts in ${countdownText()}`:back?'Back to the court':poSetup?'Start the playoffs':'Start the night'; $('#startBtn').classList.toggle('num',locked);
   $('#shareBtn').hidden=!locked||poSetup;
+  // A week off (organizers): the note says which Tuesday is off, the link under the button is how it gets set.
+  const sk=locked&&!poSetup?skippedDate():null; const sn=$('#skipNote'); sn.hidden=!sk;
+  if(sk) sn.innerHTML=`<span><b>No pickle ${dateShort(sk)}.</b> Back ${dateShort(nightDate())}.</span>`+(admin()?'<button class="textlink" id="skipUndo">Undo</button>':'');
+  const sb=$('#skipBtn'); sb.hidden=!admin()||!locked||poSetup||!!state.tonight.po||!!sk; sb.textContent=`Not playing ${dateShort(nightDate())}? Skip it`;
   const sh=$('#startHint'); sh.hidden=!locked; sh.textContent=`Game time ${dateLong(nightDate()).replace(/,.*$/,'')} ${gameTimeText()}. Playing another day? Hold to start.`;
 }
 // FLIP: note where every tile and header sits, redraw, then slide each one from its old spot to its new one.
@@ -1078,7 +1089,8 @@ const isEarly=()=>Date.now()<gameTime().getTime()-UNLOCK_MIN*60000;
 const LIVE_URL='https://devingalvin.github.io/Pickleball/#tonight';
 function signupMessage(){ const P=[...state.tonight.present].sort((x,y)=>x.localeCompare(y)); const n=P.length;
   const who=n?`${n} in so far: ${P.join(', ')}.`:'Nobody in yet.';
-  return `Who's playing ${dateShort(nightDate())}? ${who} Tap your name if you're in:`; }
+  const sk=skippedDate();
+  return `${sk?`No pickle ${dateShort(sk)}. `:''}Who's playing ${dateShort(nightDate())}? ${who} Tap your name if you're in:`; }
 $('#shareBtn').onclick=async()=>{ haptic(); const text=signupMessage();
   if(navigator.share){ try{ await navigator.share({text, url:LIVE_URL}); }catch(_){} return; }
   try{ await navigator.clipboard.writeText(text+'\n'+LIVE_URL); toast('Copied. Paste it in the group chat.'); }catch(_){ toast('Could not copy'); } };
@@ -1125,6 +1137,15 @@ const LEAGUE_DAY=2; // 0=Sun … 2=Tue
 // (we played and saved tonight), in which case that later date. Keeps the court shut for the rest of Tuesday after a night.
 const nightDate=()=>{ const d=state.tonight&&state.tonight.date; const L=leagueDate(); return (d&&d>L)?d:L; };
 function leagueDate(from=todayISO(), after=false){ const d=new Date(from+'T12:00'); let n=(LEAGUE_DAY-d.getDay()+7)%7; if(after&&n===0) n=7; d.setDate(d.getDate()+n); return d.toISOString().slice(0,10); }
+// A week off. Nothing new is stored: the sign-up date (state.tonight.date) just sits a week further out, the same thing
+// End night does, so the screen, the countdown and the share message all point at the next Tuesday we do play.
+// skippedDate() is the coming Tuesday when it has been skipped, else null (a Tuesday already played and saved is not a skip).
+const skippedDate=()=>{ const T=state.tonight, L=leagueDate(); if(T.started||T.games.length||nightDate()<=L) return null; return state.nights.some(n=>n.date===L)?null:L; };
+$('#skipBtn').onclick=()=>{ if(!admin()) return; const d=nightDate(), nx=leagueDate(d,true), n=state.tonight.present.size;
+  actionSheet('Week off',`Skip ${dateShort(d)}?${n?` Clears the ${n} already in.`:''}`,[{label:`Skip it. Next up ${dateShort(nx)}`,run:()=>{
+    const T=state.tonight; if(T.started||T.games.length) return; T.date=nx; T.present=new Set(); lateSet().clear(); if(T.guests) T.guests=[]; haptic(); flushScored(); renderCheckin(); persist(); toast(`${dateShort(d)} is off. Next up ${dateShort(nx)}.`,2600); }}]); };
+$('#skipNote').addEventListener('click',e=>{ if(!e.target.closest('#skipUndo')||!admin()) return; const T=state.tonight; if(T.started||T.games.length) return;
+  T.date=leagueDate(); T.present=new Set(); lateSet().clear(); if(T.guests) T.guests=[]; haptic(); flushScored(); renderCheckin(); persist(); toast(`Back on for ${dateShort(nightDate())}.`,2600); });
 $('#startBtn').onclick=()=>{ if($('#startBtn').classList.contains('locked')){ toast(`Court opens ${dateLong(nightDate()).replace(/,.*$/,'')} at ${unlockText()}. Hold to start anyway.`); return; } startNight(nightDate()); };
 longPress($('#v-checkin'),'#startBtn',b=>{ if(b.disabled) return; if(!b.classList.contains('locked')){ startNight(nightDate()); return; }
   confirmSheet('Not league night',`Start a night for today, ${dateLong(todayISO())}? It counts toward the season like any other.`,'Start it',()=>startNight(todayISO())); });
